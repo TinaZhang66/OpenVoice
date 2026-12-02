@@ -2,6 +2,8 @@
 swapped out for a fake via FastAPI's dependency override (so these don't
 touch the network or need a real vllm-metal server either)."""
 
+from __future__ import annotations  # PEP 604 `X | None` needs this on Python < 3.10
+
 from fastapi.testclient import TestClient
 
 from app.backend_client import BackendError

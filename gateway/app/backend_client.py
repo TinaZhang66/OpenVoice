@@ -1,14 +1,14 @@
 """HTTP client for the local vllm-omni (vllm-metal) ASR backend.
 
-This mirrors crates/openvoice-core/src/provider/openai_compatible.rs
-exactly on purpose: both assume an OpenAI Whisper-style endpoint
-(`POST /v1/audio/transcriptions`, multipart `file` + `model`, JSON
-response `{"text": "..."}`) because that's the most common convention for
-this kind of API and vllm-metal's exact wire format hasn't been confirmed
-against a real running server yet (see docs/architecture.md, "Phase 0").
-If it turns out to differ once tested on a real Mac, only this file should
-need to change.
+Assumes an OpenAI Whisper-style endpoint (`POST /v1/audio/transcriptions`,
+multipart `file` + `model`, JSON response `{"text": "..."}`) because that's
+the most common convention for this kind of API and vllm-metal's exact
+wire format hasn't been confirmed against a real running server yet (see
+docs/architecture.md, "Phase 0"). If it turns out to differ once tested on
+a real Mac, only this file should need to change.
 """
+
+from __future__ import annotations  # PEP 604 `X | None` needs this on Python < 3.10
 
 import httpx
 
