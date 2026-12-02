@@ -6,14 +6,18 @@ release to transcribe (via `../gateway`) and paste at the cursor.
 **This code was written without a Mac available to compile or run it** —
 there's no Xcode/macOS SDK in the container it was written in. The APIs
 used are standard, well-documented ones, but treat this as a first draft
-to build and fix, not something guaranteed to compile as-is. If Xcode
-reports an error, paste the exact error back and it'll get fixed quickly —
-that's much faster than guessing.
+to build and fix, not something guaranteed to compile as-is. If
+`swift build` reports an error, paste the exact error back and it'll get
+fixed quickly — that's much faster than guessing.
+
+No Xcode required — this builds with the Swift Package Manager (just
+Xcode Command Line Tools: `xcode-select --install`, which doesn't need an
+Apple ID sign-in, unlike downloading full Xcode from the App Store).
 
 ## What's here
 
-Six Swift files under `OpenVoice/`, no Xcode project file (that has to be
-created in Xcode itself — see below):
+Eight Swift files under `Sources/OpenVoice/`, plus `Package.swift` and
+`scripts/build-app.sh`:
 
 - `OpenVoiceApp.swift` — app entry point, `MenuBarExtra` scene (no Dock icon)
 - `DictationStatus.swift` — the small state enum the UI observes
@@ -29,32 +33,39 @@ window, and History window the design doc describes — those are the next
 things to add once this core loop (hotkey → record → transcribe → paste)
 is confirmed working.
 
-## Setting up the Xcode project
+## Building and running it
 
-1. **Xcode → File → New → Project → macOS → App.** Product Name:
-   `OpenVoice`. Interface: SwiftUI. Language: Swift. Leave Core Data and
-   Tests unchecked.
-2. Set the deployment target to **macOS 15.0** (matches vllm-metal's
-   requirement for the backend this will eventually talk to).
-3. Delete the template's `ContentView.swift` and the default `@main`
-   App file Xcode generated — they're not used.
-4. Drag the six files from `OpenVoice/` in this repo into the Xcode
-   project navigator (check "Copy items if needed" and make sure the
-   `OpenVoice` target is checked).
-5. **Signing & Capabilities tab:** if Xcode added an "App Sandbox"
-   capability, remove it. Global hotkey monitoring and posting synthetic
-   paste events don't work inside the sandbox — this app has to ship
-   unsandboxed (same as Chatterfly/Voxt; it's why those aren't on the Mac
-   App Store either).
-6. **Info tab**, add these two keys (or edit `Info.plist` directly if your
-   template uses one):
+```bash
+cd apps/macos
+./scripts/build-app.sh          # debug build
+open .build/OpenVoice.app
+```
 
-   | Key | Type | Value |
-   | --- | --- | --- |
-   | `Application is agent (UIElement)` (`LSUIElement`) | Boolean | `YES` |
-   | `Privacy - Microphone Usage Description` (`NSMicrophoneUsageDescription`) | String | `OpenVoice needs the microphone to transcribe what you say.` |
+`swift build` alone only produces a bare executable — macOS won't show the
+Microphone/Input Monitoring/Accessibility permission prompts correctly, or
+respect `LSUIElement` (no Dock icon), for anything that isn't a real `.app`
+bundle. `build-app.sh` does that wrapping: builds, assembles
+`Contents/{MacOS,Resources}` + `Info.plist`, and ad-hoc code-signs it
+(required even for local, unsigned runs — macOS won't launch certain
+entitled operations on a completely unsigned binary).
 
-7. **Build and run** (⌘R).
+No App Sandbox entitlement is ever added by this path (unlike an Xcode
+project template, which sometimes adds one by default) — good, because
+global hotkey monitoring and posting synthetic paste events don't work
+inside the sandbox. This app has to ship unsandboxed either way (same as
+Chatterfly/Voxt; it's why those aren't on the Mac App Store either).
+
+**If permissions seem to reset every time you rebuild**: that's ad-hoc
+signing's known instability — each rebuild can get treated as a "new app"
+by TCC (the permissions system). Fix: create a local "Code Signing"
+certificate in Keychain Access (Certificate Assistant → Create a
+Certificate → type Code Signing), then build with:
+
+```bash
+OPENVOICE_SIGN_IDENTITY="Your Cert Name" ./scripts/build-app.sh
+```
+
+A stable signing identity keeps the same grant across rebuilds.
 
 ## Permissions
 
