@@ -29,21 +29,30 @@ final class DictationController: ObservableObject {
     }
 
     private func beginUtterance() {
-        guard status == .idle else { return }
+        print("[OpenVoice] hotkey pressed, status=\(status)")
+        // Allow starting fresh from .idle OR .error — a past failure
+        // shouldn't permanently block the next attempt. Only an
+        // in-progress .listening/.transcribing blocks a new press.
+        guard status == .idle || status.isError else { return }
         status = .listening
         do {
             try recorder.start()
+            print("[OpenVoice] recording started")
         } catch {
+            print("[OpenVoice] recorder.start() failed: \(error)")
             status = .error("Couldn't start recording: \(error.localizedDescription)")
         }
     }
 
     private func endUtterance() {
+        print("[OpenVoice] hotkey released, status=\(status)")
         guard status == .listening else { return }
         guard let audioURL = recorder.stop() else {
+            print("[OpenVoice] recorder.stop() returned nil (nothing recorded)")
             status = .idle
             return
         }
+        print("[OpenVoice] recorded to \(audioURL.path)")
 
         status = .transcribing
         Task {
@@ -54,13 +63,16 @@ final class DictationController: ObservableObject {
     private func transcribeAndInject(audioURL: URL) async {
         defer { try? FileManager.default.removeItem(at: audioURL) }
         do {
+            print("[OpenVoice] POSTing to gateway...")
             let text = try await gateway.transcribe(audioFileURL: audioURL)
+            print("[OpenVoice] got text: \(text)")
             if !text.isEmpty {
                 lastTranscript = text
                 injector.paste(text)
             }
             status = .idle
         } catch {
+            print("[OpenVoice] transcribe failed: \(error)")
             status = .error(error.localizedDescription)
         }
     }

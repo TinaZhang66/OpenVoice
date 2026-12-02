@@ -6,4 +6,9 @@ enum DictationStatus: Equatable {
     case listening
     case transcribing
     case error(String)
+
+    var isError: Bool {
+        if case .error = self { return true }
+        return false
+    }
 }
