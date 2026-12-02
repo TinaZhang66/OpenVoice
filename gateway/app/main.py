@@ -1,7 +1,9 @@
 """OpenVoice Gateway: a minimal FastAPI service that sits between the
-demo client (hotkey + recording + paste, in ../demo-client) and whatever
-ASR backend is configured — for v1 that's a local vllm-omni (vllm-metal)
-server running on the same Mac.
+native Swift macOS client (hotkey + recording + Accessibility injection,
+in ../apps/macos) and whatever ASR backend is configured — a local
+vllm-omni (vllm-metal) server by default, or any other OpenAI
+Whisper-API-compatible endpoint (self-hosted remote, or a cloud API) via
+OPENVOICE_BACKEND_URL / OPENVOICE_BACKEND_API_KEY.
 
 Run with: uvicorn app.main:app --port 8000
 """
@@ -19,6 +21,7 @@ def get_backend_client() -> BackendClient:
         base_url=settings.backend_base_url,
         model=settings.backend_model,
         timeout=settings.backend_timeout_seconds,
+        api_key=settings.backend_api_key,
     )
 
 

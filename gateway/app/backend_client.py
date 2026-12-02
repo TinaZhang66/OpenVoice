@@ -24,6 +24,7 @@ class BackendClient:
         base_url: str,
         model: str,
         timeout: float = 30.0,
+        api_key: str | None = None,
         transport: httpx.AsyncBaseTransport | None = None,
     ):
         """`transport` is exposed purely so tests can inject
@@ -32,16 +33,18 @@ class BackendClient:
         self.base_url = base_url.rstrip("/")
         self.model = model
         self.timeout = timeout
+        self.api_key = api_key
         self._transport = transport
 
     async def transcribe(self, audio_bytes: bytes, filename: str = "segment.wav") -> str:
         url = f"{self.base_url}/v1/audio/transcriptions"
         files = {"file": (filename, audio_bytes, "audio/wav")}
         data = {"model": self.model}
+        headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
 
         try:
             async with httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client:
-                response = await client.post(url, files=files, data=data)
+                response = await client.post(url, files=files, data=data, headers=headers)
                 response.raise_for_status()
         except httpx.HTTPError as exc:
             raise BackendError(f"backend request to {url} failed: {exc}") from exc

@@ -42,7 +42,15 @@ story" path chosen for this demo, that means:
 If the local backend isn't ready yet, point `OPENVOICE_BACKEND_URL` at any
 other OpenAI Whisper-API-compatible endpoint (a cloud API, or a quick
 self-hosted one) to unblock testing the gateway and client independently of
-vllm-metal's current alpha-quality state.
+vllm-metal's current alpha-quality state — e.g. OpenAI's own transcription
+API, which is what `app/backend_client.py`'s request/response shape was
+modeled on in the first place:
+
+```bash
+export OPENVOICE_BACKEND_URL=https://api.openai.com
+export OPENVOICE_BACKEND_MODEL=gpt-4o-mini-transcribe
+export OPENVOICE_BACKEND_API_KEY=sk-...   # never commit this; export it in your shell, don't hardcode it
+```
 
 ## Running it
 
@@ -54,13 +62,15 @@ OPENVOICE_BACKEND_MODEL=Qwen3-ASR-0.6B \
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Environment variables (all optional, defaults shown):
+Environment variables (all optional except the API key, which depends on
+the backend):
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `OPENVOICE_BACKEND_URL` | `http://127.0.0.1:8743` | Base URL of the ASR backend |
 | `OPENVOICE_BACKEND_MODEL` | `Qwen3-ASR-0.6B` | Model name sent to the backend |
 | `OPENVOICE_BACKEND_TIMEOUT` | `30` | Request timeout in seconds |
+| `OPENVOICE_BACKEND_API_KEY` | unset (no auth header sent) | Sent as `Authorization: Bearer <key>` — needed for most cloud APIs, not for a local vllm-metal server |
 
 ## Testing
 
@@ -71,7 +81,8 @@ Environment variables (all optional, defaults shown):
 
 All tests run against fakes (an in-process fake backend via
 `httpx.ASGITransport`, and a fake `BackendClient` via FastAPI dependency
-overrides) — none of them need a real vllm-metal server, so they pass in
-this container. What they do **not** cover, and what needs a real Mac:
-whether `app/backend_client.py`'s assumed request/response shape actually
-matches what vllm-metal's ASR server returns.
+overrides) — none of them need a real vllm-metal server or network access.
+What they do **not** cover: whether `app/backend_client.py`'s assumed
+request/response shape actually matches a real backend's. It was modeled
+on OpenAI's transcription API, but hasn't been run against OpenAI's (or
+vllm-metal's) real server yet — that's the next thing to confirm.
