@@ -1,0 +1,124 @@
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject private var settings = AppSettings.shared
+    @Environment(\.openWindow) private var openWindow
+    @State private var selectedPreset: String = ""
+    @State private var healthText: String = ""
+
+    private let languagePresets: [(label: String, value: String)] = LanguagePreset.all + [("Custom…", "__custom__")]
+
+    var body: some View {
+        Form {
+            Section(tr("Hotkeys", "热键")) {
+                Picker(tr("Transcribe", "转写"), selection: $settings.transcribeHotkeyOption) {
+                    ForEach(transcribeHotkeyChoices) { option in
+                        Text(option.displayName).tag(option)
+                    }
+                }
+                Picker(tr("Translate", "翻译"), selection: $settings.translateHotkeyOption) {
+                    ForEach(translateHotkeyChoices) { option in
+                        Text(option.displayName).tag(option)
+                    }
+                }
+                Text(tr("Tap a key to start listening hands-free — no need to hold it. It keeps transcribing sentence by sentence as you pause between them, until you tap the same key again to stop. Transcribe pastes the raw transcript. Translate always translates it (see below) before pasting. The two keys can't both be set to the same key.",
+                        "按一下即可开始免提聆听，不需要按住。只要你停顿换气，它就会自动把刚说的那句识别并粘贴，然后继续听下一句，直到再按一次同一个键才停止。转写会直接粘贴原文；翻译会先翻译（见下方目标语言）再粘贴。两个热键不能设成同一个键。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section(tr("Translation", "翻译")) {
+                Picker(tr("Translate to", "翻译目标语言"), selection: $selectedPreset) {
+                    ForEach(languagePresets, id: \.value) { preset in
+                        Text(preset.label).tag(preset.value)
+                    }
+                }
+                .onChange(of: selectedPreset) { _, newValue in
+                    if newValue != "__custom__" {
+                        settings.targetLanguage = newValue
+                    }
+                }
+
+                if selectedPreset == "__custom__" {
+                    TextField(tr("Type a target language, e.g. German", "输入目标语言，例如 German"), text: $settings.targetLanguage)
+                        .textFieldStyle(.roundedBorder)
+                }
+
+                Text(tr("The language the Translate hotkey above translates into.",
+                        "上方「翻译」热键会把语音翻译成这个语言。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section(tr("Backend / Gateway", "后端 / Gateway")) {
+                TextField(tr("Gateway URL", "Gateway 地址"), text: $settings.gatewayBaseURL)
+                    .textFieldStyle(.roundedBorder)
+                HStack {
+                    Text(healthText)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button(tr("Refresh", "刷新")) {
+                        Task { await refreshHealth() }
+                    }
+                }
+                Text(tr("The ASR model and API key are configured via environment variables on the gateway process itself (OPENVOICE_BACKEND_MODEL / _API_KEY), not here — so the key never ends up in this app's settings file.",
+                        "识别模型和 API key 通过 gateway 进程自身的环境变量配置（OPENVOICE_BACKEND_MODEL / _API_KEY），不在这里设置，所以 key 不会出现在本应用的设置文件里。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section(tr("Permissions", "权限")) {
+                Button(tr("Check system permissions…", "检查系统权限…")) {
+                    openWindow(id: "onboarding")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+                Text(tr("Opens the Microphone / Input Monitoring / Accessibility permission walkthrough.",
+                        "打开麦克风 / 输入监控 / 辅助功能权限引导。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section(tr("Language", "语言")) {
+                Picker(tr("App language", "界面语言"), selection: $settings.appLanguage) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(language.displayName).tag(language)
+                    }
+                }
+                Text(tr("Changes every label in this app immediately — not the Mac's system language.",
+                        "立即切换本应用所有界面文字，不影响系统语言。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .frame(minWidth: 480, minHeight: 360)
+        .onAppear {
+            selectedPreset = languagePresets.contains { $0.value == settings.targetLanguage }
+                ? settings.targetLanguage
+                : "__custom__"
+            Task { await refreshHealth() }
+        }
+    }
+
+    /// Excludes whatever the other hotkey is currently set to, so the user
+    /// can't bind both features to the same physical key (which would fire
+    /// both HotkeyManagers for the same press).
+    private var transcribeHotkeyChoices: [HotkeyOption] {
+        HotkeyOption.allCases.filter { $0 != settings.translateHotkeyOption }
+    }
+
+    private var translateHotkeyChoices: [HotkeyOption] {
+        HotkeyOption.allCases.filter { $0 != settings.transcribeHotkeyOption }
+    }
+
+    private func refreshHealth() async {
+        healthText = tr("Checking…", "检查中…")
+        do {
+            let info = try await GatewayClient().fetchHealth()
+            healthText = tr("Backend: ", "后端：") + info.backendBaseURL + (info.backendModel.map { " · " + tr("Model: ", "模型：") + $0 } ?? "")
+        } catch {
+            healthText = tr("Couldn't reach gateway: ", "无法连接 gateway：") + error.localizedDescription
+        }
+    }
+}

@@ -2,39 +2,107 @@ import SwiftUI
 
 struct MenuBarContentView: View {
     @ObservedObject var controller: DictationController
+    @ObservedObject private var settings = AppSettings.shared
+    @ObservedObject private var historyStore = HistoryStore.shared
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(statusLine)
-                .font(.headline)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(statusLine)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(controller.status.isError ? .red : .primary)
 
-            if !controller.lastTranscript.isEmpty {
-                Text(controller.lastTranscript)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(3)
+                Picker(tr("Translate to", "翻译目标语言"), selection: $settings.targetLanguage) {
+                    ForEach(quickLanguagePresets, id: \.value) { preset in
+                        Text(preset.label).tag(preset.value)
+                    }
+                }
+                .pickerStyle(.menu)
+            }
+            .padding([.horizontal, .top])
+            .padding(.bottom, 8)
+
+            // The history list can grow arbitrarily long, and this whole
+            // view sits inside a fixed-size MenuBarExtra popover — without
+            // a ScrollView + capped height here, a long "Recent" list pushes
+            // the Settings/Quit buttons below the popover's edge and they
+            // get silently clipped instead of just scrolling into view.
+            if !historyStore.entries.isEmpty {
+                Divider()
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(tr("Recent", "最近记录"))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        ForEach(historyStore.entries.prefix(5)) { entry in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.text)
+                                    .font(.caption)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                if let translated = entry.translatedText, !translated.isEmpty {
+                                    Text("→ \(translated)")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                }
+                .frame(maxHeight: 180)
             }
 
             Divider()
 
-            Button("Quit OpenVoice") {
-                NSApplication.shared.terminate(nil)
+            VStack(alignment: .leading, spacing: 2) {
+                Button(tr("Permissions…", "权限…")) {
+                    openWindow(id: "onboarding")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+
+                Button(tr("Settings…", "设置…")) {
+                    openWindow(id: "settings")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+
+                Button(tr("Quit OpenVoice", "退出 OpenVoice")) {
+                    NSApplication.shared.terminate(nil)
+                }
             }
+            .padding()
         }
-        .padding()
-        .frame(width: 260)
+        .frame(width: 320)
+    }
+
+    /// LanguagePreset.all plus, if the user set a custom language via the
+    /// full Settings window, a trailing entry for it — so the quick picker
+    /// always has a matching tag for whatever is currently selected.
+    private var quickLanguagePresets: [(label: String, value: String)] {
+        var items = LanguagePreset.all
+        let current = settings.targetLanguage
+        if !items.contains(where: { $0.value == current }) {
+            items.append((label: tr("Custom: ", "自定义：") + current, value: current))
+        }
+        return items
     }
 
     private var statusLine: String {
         switch controller.status {
         case .idle:
-            return "Hold right ⌥ to dictate"
+            return tr(
+                "\(settings.transcribeHotkeyOption.displayName) transcribes · \(settings.translateHotkeyOption.displayName) translates",
+                "\(settings.transcribeHotkeyOption.displayName) 转写 · \(settings.translateHotkeyOption.displayName) 翻译"
+            )
         case .listening:
-            return "Listening…"
+            return tr("Listening… (tap the hotkey again to stop)", "正在聆听…（再按一次热键可停止）")
         case .transcribing:
-            return "Transcribing…"
+            return tr("Transcribing…", "正在识别…")
         case .error(let message):
-            return "Error: \(message)"
+            return tr("Error: ", "出错：") + message
         }
     }
 }

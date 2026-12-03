@@ -28,6 +28,7 @@ final class AudioRecorder {
         ]
 
         let newRecorder = try AVAudioRecorder(url: url, settings: settings)
+        newRecorder.isMeteringEnabled = true
         newRecorder.prepareToRecord()
         guard newRecorder.record() else {
             throw NSError(
@@ -50,5 +51,14 @@ final class AudioRecorder {
         recorder = nil
         currentURL = nil
         return url
+    }
+
+    /// Current input level in dBFS (roughly -160 silence to 0 very loud),
+    /// used by VoiceActivityMonitor to detect when the user has stopped
+    /// talking. `nil` if nothing is currently recording.
+    func currentAveragePowerDB() -> Float? {
+        guard let recorder else { return nil }
+        recorder.updateMeters()
+        return recorder.averagePower(forChannel: 0)
     }
 }

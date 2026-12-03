@@ -17,10 +17,14 @@ machine that can reach the backend, not just the Mac doing the dictating.
 ## What it does
 
 - `GET /health` — reports whether the gateway itself is up, and which
-  backend URL it's configured to use.
+  backend URL/model it's configured to use (the Swift app's Settings window
+  reads this to show the user what backend is active).
 - `POST /v1/transcribe` — accepts an audio file (`multipart/form-data`,
   field name `file`), forwards it to the configured backend's
-  `/v1/audio/transcriptions` endpoint, and returns `{"text": "..."}`.
+  `/v1/audio/transcriptions` endpoint, and returns `{"text": "..."}`. If the
+  request also includes a `target_language` form field (e.g. `"French"`,
+  `"Chinese"`), the transcribed text is additionally run through a
+  chat-completions translation step and returned as `translated_text`.
 
 ## Backend assumption
 
@@ -52,6 +56,25 @@ export OPENVOICE_BACKEND_MODEL=gpt-4o-mini-transcribe
 export OPENVOICE_BACKEND_API_KEY=sk-...   # never commit this; export it in your shell, don't hardcode it
 ```
 
+This has been confirmed working end-to-end against OpenAI's real transcription
+API (recorded audio from the Swift client → this gateway → OpenAI → text
+pasted at the cursor).
+
+## Translation
+
+Translation (used when the Swift client's Settings window has a target
+language set) is a second, independent step: the transcribed text is sent to
+`OPENVOICE_TRANSLATE_URL`'s `/v1/chat/completions` endpoint. It defaults to
+the *same* URL/key as transcription, since most setups use one cloud
+provider for both — set these only if translation should go to a different
+server/model:
+
+```bash
+export OPENVOICE_TRANSLATE_URL=https://api.openai.com   # defaults to OPENVOICE_BACKEND_URL
+export OPENVOICE_TRANSLATE_MODEL=gpt-4o-mini            # default
+export OPENVOICE_TRANSLATE_API_KEY=sk-...               # defaults to OPENVOICE_BACKEND_API_KEY
+```
+
 ## Running it
 
 ```bash
@@ -71,6 +94,9 @@ the backend):
 | `OPENVOICE_BACKEND_MODEL` | `Qwen3-ASR-0.6B` | Model name sent to the backend |
 | `OPENVOICE_BACKEND_TIMEOUT` | `30` | Request timeout in seconds |
 | `OPENVOICE_BACKEND_API_KEY` | unset (no auth header sent) | Sent as `Authorization: Bearer <key>` — needed for most cloud APIs, not for a local vllm-metal server |
+| `OPENVOICE_TRANSLATE_URL` | same as `OPENVOICE_BACKEND_URL` | Base URL for the translation (chat completions) step |
+| `OPENVOICE_TRANSLATE_MODEL` | `gpt-4o-mini` | Model name sent to the translation backend |
+| `OPENVOICE_TRANSLATE_API_KEY` | same as `OPENVOICE_BACKEND_API_KEY` | Bearer token for the translation backend |
 
 ## Testing
 
@@ -79,10 +105,10 @@ the backend):
 .venv/bin/pytest -q
 ```
 
-All tests run against fakes (an in-process fake backend via
-`httpx.ASGITransport`, and a fake `BackendClient` via FastAPI dependency
-overrides) — none of them need a real vllm-metal server or network access.
-What they do **not** cover: whether `app/backend_client.py`'s assumed
-request/response shape actually matches a real backend's. It was modeled
-on OpenAI's transcription API, but hasn't been run against OpenAI's (or
-vllm-metal's) real server yet — that's the next thing to confirm.
+All tests run against fakes (in-process fake backends via
+`httpx.ASGITransport`, and fake `BackendClient`/`TranslateClient` via
+FastAPI dependency overrides) — none of them need a real vllm-metal server,
+real OpenAI account, or network access. What they do **not** cover: whether
+`app/translate_client.py`'s assumed chat-completions shape matches a real
+backend's — it hasn't been run against a real OpenAI chat request yet (only
+`backend_client.py`'s transcription shape has been confirmed for real).

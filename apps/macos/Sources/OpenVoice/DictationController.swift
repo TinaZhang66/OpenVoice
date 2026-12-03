@@ -1,21 +1,59 @@
+import Combine
 import Foundation
 
-/// Owns the whole push-to-talk loop: hotkey → record → POST to the gateway
-/// → paste. This is the one object the UI observes.
+/// Transcription and translation are two separate features — same speech
+/// input, different hotkey, different handling of the gateway's response.
+enum DictationMode: String, Codable {
+    case transcribe
+    case translate
+}
+
+/// Owns the whole hands-free dictation loop for both hotkeys: tap the
+/// hotkey to start listening, keep talking across as many sentences as you
+/// like (VoiceActivityMonitor ends and transcribes each one automatically
+/// on a pause, then listening resumes immediately for the next), tap the
+/// same hotkey again to stop the whole session. This is the one object the
+/// UI observes.
 @MainActor
 final class DictationController: ObservableObject {
     @Published private(set) var status: DictationStatus = .idle
-    @Published private(set) var lastTranscript: String = ""
 
     private let recorder = AudioRecorder()
     private let gateway = GatewayClient()
     private let injector = TextInjector()
-    private var hotkey: HotkeyManager?
+    private var transcribeHotkey: HotkeyManager?
+    private var translateHotkey: HotkeyManager?
+
+    /// Which mode's hands-free session is running, across however many
+    /// speech segments it ends up containing — nil when nothing is
+    /// listening. Unlike `status` (which only describes the moment), this
+    /// stays set for the whole session, including while a just-finished
+    /// segment is still uploading in the background.
+    private var handsFreeMode: DictationMode?
+    private var vadMonitor: VoiceActivityMonitor?
+    private var settingsSubscription: AnyCancellable?
 
     init() {
-        hotkey = HotkeyManager(
-            onPress: { [weak self] in self?.beginUtterance() },
-            onRelease: { [weak self] in self?.endUtterance() }
+        rebuildHotkeyManagers()
+        // Either hotkey can change any time the Settings window is open;
+        // rebuild both monitors so a new key takes effect without an app
+        // restart.
+        settingsSubscription = Publishers.Merge(
+            AppSettings.shared.$transcribeHotkeyOption.dropFirst().map { _ in () },
+            AppSettings.shared.$translateHotkeyOption.dropFirst().map { _ in () }
+        )
+        .sink { [weak self] _ in self?.rebuildHotkeyManagers() }
+    }
+
+    private func rebuildHotkeyManagers() {
+        print("[OpenVoice] rebuildHotkeyManagers: transcribe=\(AppSettings.shared.transcribeHotkeyOption.rawValue), translate=\(AppSettings.shared.translateHotkeyOption.rawValue)")
+        transcribeHotkey = HotkeyManager(
+            option: AppSettings.shared.transcribeHotkeyOption,
+            onTap: { [weak self] in self?.toggleHandsFree(mode: .transcribe) }
+        )
+        translateHotkey = HotkeyManager(
+            option: AppSettings.shared.translateHotkeyOption,
+            onTap: { [weak self] in self?.toggleHandsFree(mode: .translate) }
         )
     }
 
@@ -28,52 +66,165 @@ final class DictationController: ObservableObject {
         }
     }
 
-    private func beginUtterance() {
-        print("[OpenVoice] hotkey pressed, status=\(status)")
-        // Allow starting fresh from .idle OR .error — a past failure
-        // shouldn't permanently block the next attempt. Only an
-        // in-progress .listening/.transcribing blocks a new press.
-        guard status == .idle || status.isError else { return }
-        status = .listening
-        do {
-            try recorder.start()
-            print("[OpenVoice] recording started")
-        } catch {
-            print("[OpenVoice] recorder.start() failed: \(error)")
-            status = .error("Couldn't start recording: \(error.localizedDescription)")
+    /// Tap the hotkey to start a hands-free session, tap the same one
+    /// again to stop it. A tap on the *other* hotkey while a session is
+    /// already running is ignored — only one session at a time.
+    private func toggleHandsFree(mode: DictationMode) {
+        print("[OpenVoice] \(mode) hotkey tapped, handsFreeMode=\(String(describing: handsFreeMode))")
+        if handsFreeMode == mode {
+            stopHandsFreeSession(mode: mode)
+        } else if handsFreeMode == nil {
+            startHandsFreeSession(mode: mode)
         }
     }
 
-    private func endUtterance() {
-        print("[OpenVoice] hotkey released, status=\(status)")
-        guard status == .listening else { return }
+    private func startHandsFreeSession(mode: DictationMode) {
+        handsFreeMode = mode
+        status = .listening
+        startSegment(mode: mode)
+    }
+
+    /// Ends the whole session: stops listening, and if there's any
+    /// in-progress segment, transcribes/pastes it one last time (the same
+    /// way the old push-to-talk release did) rather than discarding
+    /// whatever was said right before the hotkey was tapped again.
+    private func stopHandsFreeSession(mode: DictationMode) {
+        handsFreeMode = nil
+        vadMonitor?.stop()
+        vadMonitor = nil
         guard let audioURL = recorder.stop() else {
-            print("[OpenVoice] recorder.stop() returned nil (nothing recorded)")
             status = .idle
+            OverlayWindowController.shared.hide()
             return
         }
-        print("[OpenVoice] recorded to \(audioURL.path)")
-
         status = .transcribing
+        OverlayWindowController.shared.show(.transcribing)
         Task {
-            await transcribeAndInject(audioURL: audioURL)
+            await transcribeAndInject(audioURL: audioURL, mode: mode, isHandsFreeSegment: false)
         }
     }
 
-    private func transcribeAndInject(audioURL: URL) async {
-        defer { try? FileManager.default.removeItem(at: audioURL) }
+    private func startSegment(mode: DictationMode) {
         do {
-            print("[OpenVoice] POSTing to gateway...")
-            let text = try await gateway.transcribe(audioFileURL: audioURL)
-            print("[OpenVoice] got text: \(text)")
-            if !text.isEmpty {
-                lastTranscript = text
-                injector.paste(text)
+            try recorder.start()
+            OverlayWindowController.shared.show(.listening)
+            let monitor = VoiceActivityMonitor(
+                recorder: recorder,
+                onSegmentEnd: { [weak self] in self?.handleSegmentSilence(mode: mode) },
+                onNoSpeechTimeout: { [weak self] in self?.handleNoSpeechTimeout(mode: mode) }
+            )
+            vadMonitor = monitor
+            monitor.start()
+        } catch {
+            print("[OpenVoice] recorder.start() failed: \(error)")
+            handsFreeMode = nil
+            status = .error(error.localizedDescription)
+            OverlayWindowController.shared.hide()
+        }
+    }
+
+    /// Called by VoiceActivityMonitor once a pause means a sentence is
+    /// probably done. Starts the next segment immediately — so no audio
+    /// is lost while this one uploads — then transcribes/pastes this one
+    /// in the background.
+    private func handleSegmentSilence(mode: DictationMode) {
+        guard handsFreeMode == mode else { return }
+        vadMonitor?.stop()
+        vadMonitor = nil
+        let audioURL = recorder.stop()
+        startSegment(mode: mode)
+        guard let audioURL else { return }
+        Task {
+            await transcribeAndInject(audioURL: audioURL, mode: mode, isHandsFreeSegment: true)
+        }
+    }
+
+    /// Nothing was said at all after tapping the hotkey — give up and end
+    /// the whole session instead of leaving it listening forever.
+    private func handleNoSpeechTimeout(mode: DictationMode) {
+        guard handsFreeMode == mode else { return }
+        vadMonitor?.stop()
+        vadMonitor = nil
+        _ = recorder.stop()
+        handsFreeMode = nil
+        status = .idle
+        OverlayWindowController.shared.hide()
+    }
+
+    /// `isHandsFreeSegment` distinguishes a mid-session segment (recording
+    /// for the next one has already started; this call must not touch the
+    /// shared `status`/overlay beyond a transient result flash) from the
+    /// session's final segment, ended by tapping the hotkey again (this
+    /// call owns `status` the same way the old push-to-talk release did).
+    private func transcribeAndInject(audioURL: URL, mode: DictationMode, isHandsFreeSegment: Bool) async {
+        defer { try? FileManager.default.removeItem(at: audioURL) }
+
+        // Debug aid: keep a copy of the last recording at a fixed path so
+        // it can be inspected even after the temp file above gets cleaned
+        // up, regardless of whether the upload succeeds. Fine to remove
+        // once recording is confirmed to produce valid audio.
+        let debugCopyURL = FileManager.default.temporaryDirectory.appendingPathComponent("openvoice-last-recording.wav")
+        try? FileManager.default.removeItem(at: debugCopyURL)
+        try? FileManager.default.copyItem(at: audioURL, to: debugCopyURL)
+
+        // Only the translate hotkey ever asks the gateway to translate;
+        // the transcribe hotkey always gets the raw transcript back.
+        let targetLanguage = mode == .translate ? AppSettings.shared.targetLanguage : nil
+        let vocabulary = VocabularyStore.shared.promptHint
+        do {
+            print("[OpenVoice] POSTing to gateway (mode=\(mode), target_language=\(targetLanguage ?? "none"))...")
+            let result = try await gateway.transcribe(
+                audioFileURL: audioURL,
+                targetLanguage: targetLanguage,
+                vocabulary: vocabulary,
+                asrModel: AppSettings.shared.asrModel,
+                llmModel: AppSettings.shared.llmModel
+            )
+            print("[OpenVoice] got text: \(result.text), translated: \(result.translatedText ?? "-")")
+            // An empty transcript (silence, or audio with no detectable
+            // speech) must short-circuit here rather than falling through to
+            // translation — the translate backend doesn't error on an empty
+            // string, it replies with a chatty "please provide text to
+            // translate" message, which would otherwise get pasted as if it
+            // were a real result.
+            let textToPaste = mode == .translate ? (result.translatedText ?? result.text) : result.text
+            if !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                HistoryStore.shared.add(mode: mode, text: result.text, translatedText: result.translatedText)
+                injector.paste(textToPaste)
+                OverlayWindowController.shared.show(.result(text: result.text, translatedText: result.translatedText), autoHideAfter: isHandsFreeSegment ? 2 : 3)
+                if isHandsFreeSegment {
+                    // Restore the "Listening…" overlay once the result
+                    // flash auto-hides, since recording for the next
+                    // segment is already underway in the background.
+                    Task {
+                        try? await Task.sleep(nanoseconds: 2_000_000_000)
+                        if handsFreeMode == mode {
+                            OverlayWindowController.shared.show(.listening)
+                        }
+                    }
+                }
+            } else if !isHandsFreeSegment {
+                OverlayWindowController.shared.hide()
             }
-            status = .idle
+            if !isHandsFreeSegment {
+                status = .idle
+            }
         } catch {
             print("[OpenVoice] transcribe failed: \(error)")
-            status = .error(error.localizedDescription)
+            if isHandsFreeSegment {
+                // Don't tear down the whole session over one bad segment —
+                // recording for the next one is already running.
+                print("[OpenVoice] hands-free segment failed, continuing to listen")
+            } else {
+                // The floating popup only ever shows a successful
+                // transcribe/translate result — never the error text
+                // itself. Errors still flip the menu bar icon to a
+                // warning glyph (see statusSymbolName) so something
+                // visibly changed, but nothing gets pasted or shown in
+                // the HUD.
+                status = .error(error.localizedDescription)
+                OverlayWindowController.shared.hide()
+            }
         }
     }
 }

@@ -36,18 +36,39 @@ class BackendClient:
         self.api_key = api_key
         self._transport = transport
 
-    async def transcribe(self, audio_bytes: bytes, filename: str = "segment.wav") -> str:
+    async def transcribe(
+        self,
+        audio_bytes: bytes,
+        filename: str = "segment.wav",
+        prompt: str | None = None,
+        model: str | None = None,
+    ) -> str:
         url = f"{self.base_url}/v1/audio/transcriptions"
         files = {"file": (filename, audio_bytes, "audio/wav")}
-        data = {"model": self.model}
+        # `model` lets a request override the gateway's configured default
+        # (see apps/macos ModelStore / Models tab) without needing a new
+        # client instance per request.
+        data = {"model": model or self.model}
+        if prompt:
+            # OpenAI's Whisper-style "prompt" param biases transcription
+            # toward specific spellings/vocabulary — not a chat prompt, just
+            # a hint string of words likely to appear.
+            data["prompt"] = prompt
         headers = {"Authorization": f"Bearer {self.api_key}"} if self.api_key else {}
 
         try:
             async with httpx.AsyncClient(timeout=self.timeout, transport=self._transport) as client:
                 response = await client.post(url, files=files, data=data, headers=headers)
-                response.raise_for_status()
         except httpx.HTTPError as exc:
             raise BackendError(f"backend request to {url} failed: {exc}") from exc
+
+        if response.is_error:
+            # response.text, not just the status code, so the actual reason
+            # the backend rejected the request (e.g. OpenAI's own error
+            # message) is visible instead of a generic "400 Bad Request".
+            raise BackendError(
+                f"backend returned HTTP {response.status_code} for {url}: {response.text[:500]}"
+            )
 
         try:
             payload = response.json()
