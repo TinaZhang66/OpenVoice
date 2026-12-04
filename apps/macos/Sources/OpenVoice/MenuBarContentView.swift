@@ -13,10 +13,8 @@ struct MenuBarContentView: View {
                     .font(.subheadline.bold())
                     .foregroundStyle(.secondary)
 
-                Text(statusLine)
+                statusView
                     .font(.headline)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .foregroundStyle(controller.status.isError ? .red : .primary)
             }
             .padding([.horizontal, .top])
             .padding(.bottom, 8)
@@ -73,19 +71,37 @@ struct MenuBarContentView: View {
         .frame(width: 320)
     }
 
-    private var statusLine: String {
+    /// One row per hotkey when idle (was a single "key Transcribe · key
+    /// Translate · key Agent" line — three short labels squeezed onto one
+    /// line read worse than three lines, one per hotkey); a single line
+    /// for every other status, since those describe one thing happening,
+    /// not three independent hotkeys.
+    @ViewBuilder
+    private var statusView: some View {
         switch controller.status {
         case .idle:
-            return tr(
-                "\(settings.transcribeHotkeyOption.displayName) Transcribe · \(settings.translateHotkeyOption.displayName) Translate · \(settings.respondHotkeyOption.displayName) Agent",
-                "\(settings.transcribeHotkeyOption.displayName) 转写 · \(settings.translateHotkeyOption.displayName) 翻译 · \(settings.respondHotkeyOption.displayName) Agent"
-            )
+            VStack(alignment: .leading, spacing: 3) {
+                hotkeyRow(settings.transcribeHotkeyOption.displayName, tr("Transcribe", "转写"))
+                hotkeyRow(settings.translateHotkeyOption.displayName, tr("Translate", "翻译"))
+                hotkeyRow(settings.respondHotkeyOption.displayName, "Agent")
+            }
         case .listening:
-            return tr("Listening… (tap the hotkey again to stop)", "正在聆听…（再按一次热键可停止）")
+            Text(tr("Listening… (tap the hotkey again to stop)", "正在聆听…（再按一次热键可停止）"))
+                .fixedSize(horizontal: false, vertical: true)
         case .transcribing:
-            return tr("Transcribing…", "正在识别…")
+            Text(tr("Transcribing…", "正在识别…"))
         case .error(let message):
-            return tr("Error: ", "出错：") + message
+            Text(tr("Error: ", "出错：") + message)
+                .fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(.red)
+        }
+    }
+
+    private func hotkeyRow(_ key: String, _ label: String) -> some View {
+        HStack(spacing: 6) {
+            Text(key)
+            Text(label)
+                .foregroundStyle(.secondary)
         }
     }
 }
