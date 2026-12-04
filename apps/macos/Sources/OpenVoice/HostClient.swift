@@ -19,11 +19,11 @@ enum HostError: Error, LocalizedError {
 
 /// Talks to ../../host over plain HTTP — the local-model host pulled in
 /// from PR3 (host/sessions/app.py), started with
-/// host/workers/start_local.sh. Unlike GatewayClient (which proxies to
-/// OpenAI), every model behind this one runs on this Mac; nothing leaves
-/// the device. Non-streaming /v1/dictate (transcribe/translate) plus
-/// speaker enrolment live here; respond mode and MCP tool calling go
-/// through HostListenSession's /v1/listen instead.
+/// host/workers/start_local.sh. Every model behind it runs on this Mac;
+/// nothing leaves the device. Non-streaming /v1/dictate (transcribe/
+/// translate), health, and speaker enrolment live here; the actual
+/// hands-free dictation path (transcribe/translate/respond) goes through
+/// HostListenSession's /v1/listen instead.
 final class HostClient {
     struct TranscribeResult {
         let text: String
@@ -78,7 +78,25 @@ final class HostClient {
     }
 
     private var baseURL: URL {
-        URL(string: AppSettings.shared.localHostBaseURL) ?? URL(string: "http://127.0.0.1:8765")!
+        URL(string: AppSettings.shared.hostBaseURL) ?? URL(string: "http://127.0.0.1:8765")!
+    }
+
+    struct HealthInfo: Decodable {
+        struct Backend: Decodable { let ok: Bool; let model: String? }
+        let status: String
+        let backends: [String: Backend]
+    }
+
+    /// Used by the Settings window to show whether the host and its model
+    /// servers (ASR/LLM, started separately via host/workers/start_local.sh)
+    /// are actually reachable.
+    func fetchHealth() async throws -> HealthInfo {
+        let url = baseURL.appendingPathComponent("v1/health")
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw HostError.invalidResponse
+        }
+        return try JSONDecoder().decode(HealthInfo.self, from: data)
     }
 
     func transcribe(audioFileURL: URL, targetLanguage: String?) async throws -> TranscribeResult {
@@ -127,12 +145,15 @@ final class HostClient {
         body.append(audioData)
         append("\r\n")
 
-        var options: [String: Any] = ["language": "auto"]
+        var options: [String: Any] = ["language": "auto", "speed": AppSettings.shared.speedPreference]
         if let targetLanguage, !targetLanguage.isEmpty {
             options["mode"] = "translate"
             options["output_language"] = Self.outputLanguageCode(for: targetLanguage)
         } else {
             options["mode"] = "transcribe"
+        }
+        if let dictionary = VocabularyStore.shared.dictionaryPayload {
+            options["dictionary"] = dictionary
         }
         let optionsJSON = try JSONSerialization.data(withJSONObject: options)
         append("--\(boundary)\r\n")

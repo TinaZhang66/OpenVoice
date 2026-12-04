@@ -1,12 +1,14 @@
 import AVFoundation
 
-/// Records straight to a 16kHz mono 16-bit WAV file — exactly the format
-/// gateway/app/backend_client.py sends on to the ASR backend, so no
-/// resampling or re-encoding has to happen anywhere in this app.
+/// Records straight to a 16kHz mono 16-bit WAV file — the format the
+/// host's /v1/speakers enrolment endpoint expects. The actual hands-free
+/// dictation path doesn't use this (it streams continuously via
+/// PCMStreamer instead); this is only for the one-shot ~10s recording
+/// SettingsView's speaker-enrolment flow needs.
 ///
 /// Needs microphone permission (`NSMicrophoneUsageDescription` in
 /// Info.plist); macOS shows the system prompt automatically the first time
-/// `record()` is called.
+/// `start()` is called.
 final class AudioRecorder {
     private var recorder: AVAudioRecorder?
     private var currentURL: URL?
@@ -28,7 +30,6 @@ final class AudioRecorder {
         ]
 
         let newRecorder = try AVAudioRecorder(url: url, settings: settings)
-        newRecorder.isMeteringEnabled = true
         newRecorder.prepareToRecord()
         guard newRecorder.record() else {
             throw NSError(
@@ -51,14 +52,5 @@ final class AudioRecorder {
         recorder = nil
         currentURL = nil
         return url
-    }
-
-    /// Current input level in dBFS (roughly -160 silence to 0 very loud),
-    /// used by VoiceActivityMonitor to detect when the user has stopped
-    /// talking. `nil` if nothing is currently recording.
-    func currentAveragePowerDB() -> Float? {
-        guard let recorder else { return nil }
-        recorder.updateMeters()
-        return recorder.averagePower(forChannel: 0)
     }
 }

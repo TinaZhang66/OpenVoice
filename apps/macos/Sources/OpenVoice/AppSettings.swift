@@ -19,8 +19,8 @@ enum AppLanguage: String, CaseIterable, Identifiable {
 
 /// User-configurable settings, persisted via UserDefaults and shared by the
 /// Settings window, DictationController (hotkey + target language), and
-/// GatewayClient (gateway URL). Single shared instance rather than
-/// dependency-injected everywhere, to keep v1 simple.
+/// HostClient/HostListenSession (host URL). Single shared instance rather
+/// than dependency-injected everywhere, to keep v1 simple.
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
 
@@ -28,21 +28,11 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(appLanguage.rawValue, forKey: Keys.appLanguage) }
     }
 
-    @Published var gatewayBaseURL: String {
-        didSet { UserDefaults.standard.set(gatewayBaseURL, forKey: Keys.gatewayBaseURL) }
-    }
-
-    /// When on, DictationController sends audio to the local host
-    /// (HostClient) instead of the cloud gateway (GatewayClient) — Phase 1
-    /// of adopting PR3's local-model host. Off by default since the host
-    /// needs its model servers running (host/workers/start_local.sh), which
-    /// the cloud gateway doesn't.
-    @Published var useLocalHost: Bool {
-        didSet { UserDefaults.standard.set(useLocalHost, forKey: Keys.useLocalHost) }
-    }
-
-    @Published var localHostBaseURL: String {
-        didSet { UserDefaults.standard.set(localHostBaseURL, forKey: Keys.localHostBaseURL) }
+    /// The local host (host/sessions/app.py) is the only backend now — the
+    /// cloud gateway this used to also support was removed once the host
+    /// covered the same ground locally.
+    @Published var hostBaseURL: String {
+        didSet { UserDefaults.standard.set(hostBaseURL, forKey: Keys.hostBaseURL) }
     }
 
     /// Opt-in speaker labels on the host-listen path (host/sessions/speakers.py)
@@ -63,16 +53,14 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(translateHotkeyOption.rawValue, forKey: Keys.translateHotkeyOption) }
     }
 
-    /// Respond mode (spoken Q&A) only exists on the local host — see
-    /// DictationMode.respond.
+    /// Respond mode (spoken Q&A) — see DictationMode.respond.
     @Published var respondHotkeyOption: HotkeyOption {
         didSet { UserDefaults.standard.set(respondHotkeyOption.rawValue, forKey: Keys.respondHotkeyOption) }
     }
 
     /// The language the translate hotkey translates into, e.g. "English",
-    /// "Chinese" — sent to the gateway as free text, which forwards it into
-    /// an LLM translation prompt. Only used for the translate hotkey; the
-    /// transcribe hotkey never translates.
+    /// "Chinese" — looked up against HostClient's ISO-code map. Only used
+    /// for the translate hotkey; the transcribe hotkey never translates.
     @Published var targetLanguage: String {
         didSet { UserDefaults.standard.set(targetLanguage, forKey: Keys.targetLanguage) }
     }
@@ -84,47 +72,38 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(hasCompletedOnboarding, forKey: Keys.hasCompletedOnboarding) }
     }
 
-    /// Per-request overrides for the ASR/LLM model names, sent to the
-    /// gateway on every transcribe call (see GatewayClient.transcribe).
-    /// Empty means "use whatever the gateway's own OPENVOICE_BACKEND_MODEL /
-    /// _TRANSLATE_MODEL env vars configure" — unlike the backend URL/API
-    /// key, a model *name* isn't a secret, so it's fine to pick here.
-    @Published var asrModel: String {
-        didSet { UserDefaults.standard.set(asrModel, forKey: Keys.asrModel) }
-    }
-
-    @Published var llmModel: String {
-        didSet { UserDefaults.standard.set(llmModel, forKey: Keys.llmModel) }
+    /// Options.speed (host/sessions/options.py) — the one backend-model
+    /// choice the host actually exposes per request: "accurate" (the full
+    /// ASR model) or "fast" (a 4-bit speech model), when the host was
+    /// started with OPENVOICE_ASR_FAST_URL. Everything else about which
+    /// models run (ASR/LLM/MT) is fixed when the host process starts; see
+    /// ModelsView for the read-only breakdown of those.
+    @Published var speedPreference: String {
+        didSet { UserDefaults.standard.set(speedPreference, forKey: Keys.speedPreference) }
     }
 
     private enum Keys {
         static let appLanguage = "appLanguage"
-        static let gatewayBaseURL = "gatewayBaseURL"
-        static let useLocalHost = "useLocalHost"
-        static let localHostBaseURL = "localHostBaseURL"
+        static let hostBaseURL = "localHostBaseURL"  // unchanged key name: keeps the setting across this rename
         static let enableSpeakerLabels = "enableSpeakerLabels"
         static let transcribeHotkeyOption = "transcribeHotkeyOption"
         static let translateHotkeyOption = "translateHotkeyOption"
         static let respondHotkeyOption = "respondHotkeyOption"
         static let targetLanguage = "targetLanguage"
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
-        static let asrModel = "asrModel"
-        static let llmModel = "llmModel"
+        static let speedPreference = "speedPreference"
     }
 
     private init() {
         let defaults = UserDefaults.standard
         appLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.appLanguage) ?? "") ?? .english
-        gatewayBaseURL = defaults.string(forKey: Keys.gatewayBaseURL) ?? "http://127.0.0.1:8000"
-        useLocalHost = defaults.bool(forKey: Keys.useLocalHost)
-        localHostBaseURL = defaults.string(forKey: Keys.localHostBaseURL) ?? "http://127.0.0.1:8765"
+        hostBaseURL = defaults.string(forKey: Keys.hostBaseURL) ?? "http://127.0.0.1:8765"
         enableSpeakerLabels = defaults.bool(forKey: Keys.enableSpeakerLabels)
         transcribeHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.transcribeHotkeyOption) ?? "") ?? .rightOption
         translateHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.translateHotkeyOption) ?? "") ?? .rightCommand
         respondHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.respondHotkeyOption) ?? "") ?? .rightControl
         targetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? "English"
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
-        asrModel = defaults.string(forKey: Keys.asrModel) ?? ""
-        llmModel = defaults.string(forKey: Keys.llmModel) ?? ""
+        speedPreference = defaults.string(forKey: Keys.speedPreference) ?? "accurate"
     }
 }

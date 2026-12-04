@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// "个人词库" tab — words/names/jargon the user adds to help the ASR
-/// backend get tricky terms right (see VocabularyStore.promptHint).
+/// backend get tricky terms right (see VocabularyStore.dictionaryPayload).
 struct VocabularyView: View {
     @ObservedObject private var store = VocabularyStore.shared
     @ObservedObject private var settings = AppSettings.shared

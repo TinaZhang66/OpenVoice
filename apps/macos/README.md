@@ -1,37 +1,47 @@
 # OpenVoice macOS Client
 
-A minimal native Swift/SwiftUI menu-bar app: hold right Option to dictate,
-release to transcribe (via `../gateway`) and paste at the cursor.
+A native Swift/SwiftUI menu-bar app: tap a hotkey to start listening
+hands-free, keep talking across as many sentences as you like, tap the
+same hotkey again to stop. Everything is pasted at the cursor.
 
-**This code was written without a Mac available to compile or run it** —
-there's no Xcode/macOS SDK in the container it was written in. The APIs
-used are standard, well-documented ones, but treat this as a first draft
-to build and fix, not something guaranteed to compile as-is. If
-`swift build` reports an error, paste the exact error back and it'll get
-fixed quickly — that's much faster than guessing.
+Three hotkeys, three modes (Settings → Hotkeys):
 
-No Xcode required — this builds with the Swift Package Manager (just
-Xcode Command Line Tools: `xcode-select --install`, which doesn't need an
-Apple ID sign-in, unlike downloading full Xcode from the App Store).
+- **Transcribe** — pastes the raw transcript.
+- **Translate** — translates into the language set in Settings, then pastes.
+- **Respond** — answers what you said (spoken Q&A, with conversation
+  history across utterances in one session), then pastes the answer.
+
+All three stream continuously to the local host's `/v1/listen` WebSocket
+(`../../host`) — raw PCM16 audio out, live partial text and a final
+result per sentence in. The host's own Silero VAD finds where each
+sentence starts and ends; nothing runs on the client beyond capturing and
+streaming the microphone (`PCMStreamer.swift`). Every model the host
+talks to runs on this Mac; nothing leaves the device.
+
+No Xcode required — builds with the Swift Package Manager (just Xcode
+Command Line Tools: `xcode-select --install`).
 
 ## What's here
 
-Eight Swift files under `Sources/OpenVoice/`, plus `Package.swift` and
-`scripts/build-app.sh`:
+Key files under `Sources/OpenVoice/`:
 
-- `OpenVoiceApp.swift` — app entry point, `MenuBarExtra` scene (no Dock icon)
-- `DictationStatus.swift` — the small state enum the UI observes
-- `HotkeyManager.swift` — global right-Option push-to-talk detection
-- `AudioRecorder.swift` — records straight to a 16kHz mono WAV file
-- `GatewayClient.swift` — multipart POST to the gateway's `/v1/transcribe`
+- `OpenVoiceApp.swift` — app entry point, `MenuBarExtra` + windows scenes
+- `DictationController.swift` — owns the hands-free session loop for all
+  three hotkeys
+- `HotkeyManager.swift` — global tap-to-toggle hotkey detection
+- `PCMStreamer.swift` — continuous 16kHz mono mic capture for `/v1/listen`
+- `HostListenSession.swift` — the `/v1/listen` WebSocket client
+- `HostClient.swift` — REST calls to the host: non-streaming `/v1/dictate`,
+  health, speaker enrolment
+- `AudioRecorder.swift` — one-shot WAV recording, used only by the
+  speaker-enrolment flow in Settings
 - `TextInjector.swift` — clipboard + simulated ⌘V paste
-- `DictationController.swift` — wires all of the above together
-- `MenuBarContentView.swift` — the menu bar dropdown UI
-
-Deliberately not included in v1: the floating caption overlay, Settings
-window, and History window the design doc describes — those are the next
-things to add once this core loop (hotkey → record → transcribe → paste)
-is confirmed working.
+- `OverlayWindowController.swift` / `OverlayContentView.swift` — the
+  floating status/result HUD
+- `MainWindowView.swift` + `VocabularyView.swift` / `HistoryView.swift` /
+  `SettingsView.swift` — the tabbed window
+- `AppSettings.swift` / `VocabularyStore.swift` / `HistoryStore.swift` —
+  persisted state
 
 ## Building and running it
 
@@ -45,15 +55,13 @@ open .build/OpenVoice.app
 Microphone/Input Monitoring/Accessibility permission prompts correctly, or
 respect `LSUIElement` (no Dock icon), for anything that isn't a real `.app`
 bundle. `build-app.sh` does that wrapping: builds, assembles
-`Contents/{MacOS,Resources}` + `Info.plist`, and ad-hoc code-signs it
-(required even for local, unsigned runs — macOS won't launch certain
-entitled operations on a completely unsigned binary).
+`Contents/{MacOS,Resources}` + `Info.plist`, and code-signs it (required
+even for local, unsigned runs — macOS won't launch certain entitled
+operations on a completely unsigned binary).
 
-No App Sandbox entitlement is ever added by this path (unlike an Xcode
-project template, which sometimes adds one by default) — good, because
+No App Sandbox entitlement is ever added by this path — good, because
 global hotkey monitoring and posting synthetic paste events don't work
-inside the sandbox. This app has to ship unsandboxed either way (same as
-Chatterfly/Voxt; it's why those aren't on the Mac App Store either).
+inside the sandbox. This app has to ship unsandboxed either way.
 
 **If permissions seem to reset every time you rebuild**: that's ad-hoc
 signing's known instability — each rebuild can get treated as a "new app"
@@ -74,34 +82,34 @@ relevant code path runs — macOS won't ask for them upfront:
 
 | Permission | Why | Where to check/grant it |
 | --- | --- | --- |
-| Microphone | `AudioRecorder` | System Settings → Privacy & Security → Microphone |
+| Microphone | Mic capture (`PCMStreamer`, `AudioRecorder`) | System Settings → Privacy & Security → Microphone |
 | Input Monitoring | `HotkeyManager`'s global `.flagsChanged` monitor | System Settings → Privacy & Security → Input Monitoring |
 | Accessibility | `TextInjector`'s synthetic ⌘V | System Settings → Privacy & Security → Accessibility |
 
-If the hotkey or paste don't seem to do anything, check these first —
+If a hotkey or paste doesn't seem to do anything, check these first —
 macOS silently drops the relevant event stream instead of erroring when a
 permission is missing, so "nothing happens" is the normal symptom.
 
 ## Testing it
 
-1. Start the gateway first (from `../../gateway`):
+1. Start the host and its model servers first (from `../../host`):
    ```bash
-   .venv/bin/uvicorn app.main:app --port 8000
+   bash host/workers/start_local.sh
    ```
-2. Make sure something is actually listening at
-   `OPENVOICE_BACKEND_URL` for the gateway to forward to — see
-   `../../gateway/README.md`. Without a real backend, the gateway will
-   return a 502 and the app should show that in its menu bar status.
-3. Run the app, click into any text field, hold right Option, say
-   something, let go. The text should appear where the cursor was.
+   This needs vllm-metal set up — see `host/README.md` and
+   `docs/subsystems/model-workers.md` (if present) for details.
+2. Run the app, tap the Transcribe hotkey, say a sentence, pause — it
+   should paste where the cursor was and keep listening. Tap the same
+   hotkey again to stop the session.
+3. Check Settings → Host for the host URL (default
+   `http://127.0.0.1:8765`) and a health check.
 
 ## Known gaps / next steps
 
-- The gateway URL is hardcoded to `http://127.0.0.1:8000` in
-  `GatewayClient.swift` — no Settings UI yet to change it.
-- No visual feedback while listening beyond the menu bar icon/text — the
-  design doc's floating caption overlay isn't built yet.
-- No history of past dictations.
-- Only tested against the gateway's fakes, never against a real backend or
-  on a real device — see the design doc's roadmap for what's still
-  outstanding.
+- Vocabulary (the "个人词库" tab) is sent as `options.dictionary` on every
+  listen session, but isn't surfaced anywhere in the UI beyond that — no
+  per-term aliases editor yet, just a flat word list.
+- Respond mode has no MCP tool calling or confirm UI wired up on the
+  client side yet, even once the host has tools configured.
+- Speaker labels (Settings → Speaker Labels) need the host started with
+  `OPENVOICE_SPEAKER_MODEL` set — see `host/sessions/models/README.md`.

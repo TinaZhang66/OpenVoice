@@ -4,7 +4,6 @@ struct SettingsView: View {
     @ObservedObject private var settings = AppSettings.shared
     @Environment(\.openWindow) private var openWindow
     @State private var selectedPreset: String = ""
-    @State private var healthText: String = ""
 
     private var languagePresets: [(label: String, value: String)] {
         LanguagePreset.all + [(tr("Custom…", "自定义…"), "__custom__")]
@@ -28,8 +27,8 @@ struct SettingsView: View {
                         Text(option.displayName).tag(option)
                     }
                 }
-                Text(tr("Tap a key to start listening hands-free — no need to hold it. It keeps transcribing sentence by sentence as you pause between them, until you tap the same key again to stop. Transcribe pastes the raw transcript. Translate always translates it (see below) before pasting. Respond answers what you said instead of transcribing it, and pastes the answer — it only works with the local host (below), regardless of the cloud/local toggle. No two of these can be set to the same key.",
-                        "按一下即可开始免提聆听，不需要按住。只要你停顿换气，它就会自动把刚说的那句识别并粘贴，然后继续听下一句，直到再按一次同一个键才停止。转写会直接粘贴原文；翻译会先翻译（见下方目标语言）再粘贴；问答会回答你说的内容而不是转写它，并粘贴回答——这个模式只能用本地 Host（见下方），跟云端/本地开关无关。三个热键不能设成同一个键。"))
+                Text(tr("Tap a key to start listening hands-free — no need to hold it. It keeps transcribing sentence by sentence as you pause between them, until you tap the same key again to stop. Transcribe pastes the raw transcript. Translate always translates it (see below) before pasting. Respond answers what you said instead of transcribing it, and pastes the answer. No two of these can be set to the same key.",
+                        "按一下即可开始免提聆听，不需要按住。只要你停顿换气，它就会自动把刚说的那句识别并粘贴，然后继续听下一句，直到再按一次同一个键才停止。转写会直接粘贴原文；翻译会先翻译（见下方目标语言）再粘贴；问答会回答你说的内容而不是转写它，并粘贴回答。三个热键不能设成同一个键。"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -57,32 +56,11 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
-            Section(tr("Backend / Gateway", "后端 / Gateway")) {
-                TextField(tr("Gateway URL", "Gateway 地址"), text: $settings.gatewayBaseURL)
+            Section(tr("Host", "Host")) {
+                TextField(tr("Host URL", "Host 地址"), text: $settings.hostBaseURL)
                     .textFieldStyle(.roundedBorder)
-                HStack {
-                    Text(healthText)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Button(tr("Refresh", "刷新")) {
-                        Task { await refreshHealth() }
-                    }
-                }
-                Text(tr("The ASR model and API key are configured via environment variables on the gateway process itself (OPENVOICE_BACKEND_MODEL / _API_KEY), not here — so the key never ends up in this app's settings file.",
-                        "识别模型和 API key 通过 gateway 进程自身的环境变量配置（OPENVOICE_BACKEND_MODEL / _API_KEY），不在这里设置，所以 key 不会出现在本应用的设置文件里。"))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-
-            Section(tr("Local Host (Experimental)", "本地 Host（实验性）")) {
-                Toggle(tr("Use local host instead of cloud gateway", "使用本地 Host 代替云端 Gateway"), isOn: $settings.useLocalHost)
-                if settings.useLocalHost {
-                    TextField(tr("Host URL", "Host 地址"), text: $settings.localHostBaseURL)
-                        .textFieldStyle(.roundedBorder)
-                }
-                Text(tr("Runs ASR/LLM models on this Mac (host/workers/start_local.sh) instead of OpenAI — nothing leaves the device. Vocabulary and model-name overrides above don't apply to this backend yet.",
-                        "在本机运行 ASR/LLM 模型（host/workers/start_local.sh），不经过 OpenAI，数据不出设备。上面的词库和模型名覆盖暂不适用于这个后端。"))
+                Text(tr("Everything runs on this Mac (host/workers/start_local.sh starts the ASR/LLM model servers and the host) — nothing leaves the device. See the Model tab for backend status and which models are running.",
+                        "一切都在本机运行（用 host/workers/start_local.sh 启动 ASR/LLM 模型服务和 host 本身），数据不出设备。后端状态和当前运行的模型见「模型」标签页。"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -120,7 +98,6 @@ struct SettingsView: View {
             selectedPreset = languagePresets.contains { $0.value == settings.targetLanguage }
                 ? settings.targetLanguage
                 : "__custom__"
-            Task { await refreshHealth() }
         }
     }
 
@@ -139,15 +116,6 @@ struct SettingsView: View {
         HotkeyOption.allCases.filter { $0 != settings.transcribeHotkeyOption && $0 != settings.translateHotkeyOption }
     }
 
-    private func refreshHealth() async {
-        healthText = tr("Checking…", "检查中…")
-        do {
-            let info = try await GatewayClient().fetchHealth()
-            healthText = tr("Backend: ", "后端：") + info.backendBaseURL + (info.backendModel.map { " · " + tr("Model: ", "模型：") + $0 } ?? "")
-        } catch {
-            healthText = tr("Couldn't reach gateway: ", "无法连接 gateway：") + error.localizedDescription
-        }
-    }
 }
 
 /// Opt-in voice enrolment for host/sessions/speakers.py: record ~10s of

@@ -2,10 +2,10 @@ import AVFoundation
 
 /// Captures the microphone continuously and emits 16 kHz mono Int16 PCM
 /// chunks — the exact format host/sessions/vad.py's Silero VAD and ASR
-/// expect over `/v1/listen`. Unlike AudioRecorder (which writes a WAV file
-/// per segment for the cloud gateway path), this never stops between
-/// sentences: the host's own VAD finds the sentence boundaries from one
-/// continuous stream.
+/// expect over `/v1/listen`. Unlike AudioRecorder (which writes one WAV
+/// file per recording, used only for the speaker-enrolment flow), this
+/// never stops between sentences: the host's own VAD finds the sentence
+/// boundaries from one continuous stream.
 final class PCMStreamer {
     private let engine = AVAudioEngine()
     private var converter: AVAudioConverter?

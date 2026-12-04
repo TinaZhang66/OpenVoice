@@ -15,7 +15,7 @@ struct MainWindowView: View {
                 .tabItem { Label(tr("History", "历史"), systemImage: "clock.arrow.circlepath") }
 
             ModelsView()
-                .tabItem { Label(tr("Models", "模型"), systemImage: "cpu") }
+                .tabItem { Label(tr("Model", "模型"), systemImage: "cpu") }
 
             SettingsView()
                 .tabItem { Label(tr("Settings", "设置"), systemImage: "gearshape") }

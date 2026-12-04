@@ -1,12 +1,11 @@
 import Foundation
 
 /// Talks to the host's `/v1/listen` WebSocket — hands-free streaming with
-/// server-side Silero VAD doing the sentence segmentation, instead of the
-/// client-side amplitude-threshold VAD (VoiceActivityMonitor) used on the
-/// cloud gateway path. The client just streams raw mic audio continuously;
-/// the host decides where each sentence starts and ends. Protocol: see
-/// host/sessions/app.py's `listen()` and client/demo/index.html's
-/// `startFree()` for the reference implementation this mirrors.
+/// server-side Silero VAD doing the sentence segmentation. The client just
+/// streams raw mic audio continuously (see PCMStreamer); the host decides
+/// where each sentence starts and ends. Protocol: see host/sessions/
+/// app.py's `listen()` and client/demo/index.html's `startFree()` for the
+/// reference implementation this mirrors.
 final class HostListenSession: NSObject, URLSessionWebSocketDelegate {
     enum Event {
         case ready
@@ -48,7 +47,7 @@ final class HostListenSession: NSObject, URLSessionWebSocketDelegate {
         self.usesAnswerSlot = mode == .translate || mode == .respond
         self.onEvent = onEvent
 
-        var options: [String: Any] = ["language": "auto"]
+        var options: [String: Any] = ["language": "auto", "speed": AppSettings.shared.speedPreference]
         switch mode {
         case .translate:
             options["mode"] = "translate"
@@ -64,6 +63,9 @@ final class HostListenSession: NSObject, URLSessionWebSocketDelegate {
         case .transcribe:
             options["mode"] = "transcribe"
         }
+        if let dictionary = VocabularyStore.shared.dictionaryPayload {
+            options["dictionary"] = dictionary
+        }
         self.startMessage = [
             "type": "start",
             "audio": ["encoding": "pcm_s16le", "sample_rate": 16000, "channels": 1],
@@ -73,7 +75,7 @@ final class HostListenSession: NSObject, URLSessionWebSocketDelegate {
         ]
         super.init()
 
-        var base = AppSettings.shared.localHostBaseURL
+        var base = AppSettings.shared.hostBaseURL
         if base.hasPrefix("https://") {
             base = "wss://" + base.dropFirst("https://".count)
         } else if base.hasPrefix("http://") {

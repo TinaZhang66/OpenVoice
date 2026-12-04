@@ -4,14 +4,12 @@
 /// (AppSettings.transcribeHotkeyOption), not a toggle on this list.
 ///
 /// `value` is always the English name, regardless of the UI language —
-/// it's what's actually stored in AppSettings.targetLanguage and sent
-/// over the wire: forwarded as free text into an LLM prompt on the cloud
-/// gateway path, and looked up (case-insensitively) in HostClient's
-/// displayName -> ISO code map on the local host path. Only `label` (what
-/// the picker shows) follows the app language. This list is exactly the
-/// local host's supported set (see /v1/capabilities' `output_languages`),
-/// so every preset works on both backends; "Custom…" still exists for
-/// anything else, cloud-only.
+/// it's what's actually stored in AppSettings.targetLanguage and looked
+/// up (case-insensitively) in HostClient's displayName -> ISO code map.
+/// Only `label` (what the picker shows) follows the app language. This
+/// list is exactly the host's supported set (see /v1/capabilities'
+/// `output_languages`); "Custom…" exists for anything else, but only
+/// works if it happens to match one of the host's ISO codes.
 ///
 /// `all` is a computed property, not a stored constant, so it re-reads
 /// the current app language on every access instead of freezing
