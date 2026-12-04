@@ -1,0 +1,131 @@
+import Foundation
+
+/// Talks to the host's `/v1/listen` WebSocket — hands-free streaming with
+/// server-side Silero VAD doing the sentence segmentation, instead of the
+/// client-side amplitude-threshold VAD (VoiceActivityMonitor) used on the
+/// cloud gateway path. The client just streams raw mic audio continuously;
+/// the host decides where each sentence starts and ends. Protocol: see
+/// host/sessions/app.py's `listen()` and client/demo/index.html's
+/// `startFree()` for the reference implementation this mirrors.
+final class HostListenSession {
+    enum Event {
+        case ready
+        case speechStart(utterance: Int)
+        case partial(utterance: Int, text: String)
+        case speechEnd(utterance: Int)
+        /// `text`/`translatedText` follow the same convention as
+        /// HostClient.TranscribeResult: translatedText is non-nil only in
+        /// translate mode.
+        case final(utterance: Int, text: String, translatedText: String?)
+        case utteranceError(utterance: Int, message: String)
+        case connectionError(String)
+        case done
+    }
+
+    private var task: URLSessionWebSocketTask?
+    private let onEvent: (Event) -> Void
+    private let isTranslate: Bool
+
+    init(mode: DictationMode, targetLanguage: String?, onEvent: @escaping (Event) -> Void) {
+        self.isTranslate = mode == .translate
+        self.onEvent = onEvent
+
+        var base = AppSettings.shared.localHostBaseURL
+        if base.hasPrefix("https://") {
+            base = "wss://" + base.dropFirst("https://".count)
+        } else if base.hasPrefix("http://") {
+            base = "ws://" + base.dropFirst("http://".count)
+        }
+        guard let url = URL(string: base)?.appendingPathComponent("v1/listen") else { return }
+
+        let session = URLSession(configuration: .default)
+        let task = session.webSocketTask(with: url)
+        self.task = task
+        task.resume()
+        receiveLoop()
+
+        var options: [String: Any] = ["language": "auto"]
+        if isTranslate, let targetLanguage, !targetLanguage.isEmpty {
+            options["mode"] = "translate"
+            options["output_language"] = HostClient.outputLanguageCode(for: targetLanguage)
+        } else {
+            options["mode"] = "transcribe"
+        }
+        sendJSON([
+            "type": "start",
+            "audio": ["encoding": "pcm_s16le", "sample_rate": 16000, "channels": 1],
+            "options": options,
+            "vad": ["model": "silero", "end_silence_ms": 900, "partials": true],
+            "speakers": false,
+        ])
+    }
+
+    func sendAudio(_ data: Data) {
+        task?.send(.data(data)) { error in
+            if let error {
+                print("[OpenVoice] HostListenSession send error: \(error)")
+            }
+        }
+    }
+
+    /// Flushes any in-progress utterance and ends the session; the host
+    /// replies with "done" and closes the socket.
+    func stop() {
+        sendJSON(["type": "stop"])
+    }
+
+    private func sendJSON(_ object: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: object),
+              let string = String(data: data, encoding: .utf8) else { return }
+        task?.send(.string(string)) { error in
+            if let error {
+                print("[OpenVoice] HostListenSession send error: \(error)")
+            }
+        }
+    }
+
+    private func receiveLoop() {
+        task?.receive { [weak self] result in
+            guard let self else { return }
+            switch result {
+            case .failure(let error):
+                self.onEvent(.connectionError(error.localizedDescription))
+            case .success(let message):
+                if case .string(let text) = message {
+                    self.handle(text)
+                }
+                self.receiveLoop()
+            }
+        }
+    }
+
+    private func handle(_ text: String) {
+        guard let data = text.data(using: .utf8),
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let type = obj["type"] as? String else { return }
+        let utterance = obj["utterance"] as? Int ?? 0
+
+        switch type {
+        case "ready":
+            onEvent(.ready)
+        case "speech_start":
+            onEvent(.speechStart(utterance: utterance))
+        case "partial":
+            onEvent(.partial(utterance: utterance, text: obj["text"] as? String ?? ""))
+        case "speech_end":
+            onEvent(.speechEnd(utterance: utterance))
+        case "final":
+            let result = obj["result"] as? [String: Any] ?? [:]
+            let text = result["text"] as? String ?? ""
+            let raw = result["raw"] as? String ?? text
+            onEvent(.final(utterance: utterance, text: isTranslate ? raw : text, translatedText: isTranslate ? text : nil))
+        case "error":
+            let message = (obj["error"] as? [String: Any])?["message"] as? String ?? "Unknown error."
+            onEvent(.utteranceError(utterance: utterance, message: message))
+        case "done":
+            onEvent(.done)
+        default:
+            break  // speech_dropped, transcript, confirm, reset, tool, delta — not used by transcribe/translate yet
+        }
+    }
+}

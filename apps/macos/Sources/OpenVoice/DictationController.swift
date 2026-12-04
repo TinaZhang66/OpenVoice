@@ -34,6 +34,18 @@ final class DictationController: ObservableObject {
     private var vadMonitor: VoiceActivityMonitor?
     private var settingsSubscription: AnyCancellable?
 
+    // Local-host streaming path (AppSettings.useLocalHost): server-side
+    // Silero VAD over a continuous mic stream, instead of the file-based
+    // recorder + client-side VoiceActivityMonitor above. Only one of the
+    // two paths is ever active per session.
+    private var listenSession: HostListenSession?
+    private var pcmStreamer: PCMStreamer?
+    private var noSpeechTimer: Timer?
+    /// True while a just-pasted result is still on screen — so the "done"
+    /// event that follows the session's last utterance doesn't cut its
+    /// flash short (see handleListenEvent's .final/.done cases).
+    private var pendingResultFlash = false
+
     init() {
         rebuildHotkeyManagers()
         // Either hotkey can change any time the Settings window is open;
@@ -82,7 +94,11 @@ final class DictationController: ObservableObject {
     private func startHandsFreeSession(mode: DictationMode) {
         handsFreeMode = mode
         status = .listening
-        startSegment(mode: mode)
+        if AppSettings.shared.useLocalHost {
+            startHostListening(mode: mode)
+        } else {
+            startSegment(mode: mode)
+        }
     }
 
     /// Ends the whole session: stops listening, and if there's any
@@ -90,6 +106,10 @@ final class DictationController: ObservableObject {
     /// way the old push-to-talk release did) rather than discarding
     /// whatever was said right before the hotkey was tapped again.
     private func stopHandsFreeSession(mode: DictationMode) {
+        if listenSession != nil {
+            stopHostListening(mode: mode)
+            return
+        }
         handsFreeMode = nil
         vadMonitor?.stop()
         vadMonitor = nil
@@ -102,6 +122,111 @@ final class DictationController: ObservableObject {
         OverlayWindowController.shared.show(.transcribing)
         Task {
             await transcribeAndInject(audioURL: audioURL, mode: mode, isHandsFreeSegment: false)
+        }
+    }
+
+    // MARK: - Local-host streaming (server-side VAD)
+
+    private func startHostListening(mode: DictationMode) {
+        let targetLanguage = mode == .translate ? AppSettings.shared.targetLanguage : nil
+        pendingResultFlash = false
+        let session = HostListenSession(mode: mode, targetLanguage: targetLanguage) { [weak self] event in
+            Task { @MainActor in self?.handleListenEvent(event, mode: mode) }
+        }
+        listenSession = session
+        let streamer = PCMStreamer()
+        do {
+            try streamer.start { [weak session] data in
+                session?.sendAudio(data)
+            }
+            pcmStreamer = streamer
+            OverlayWindowController.shared.show(.listening)
+            scheduleNoSpeechTimeout(mode: mode)
+        } catch {
+            print("[OpenVoice] PCMStreamer.start() failed: \(error)")
+            listenSession = nil
+            handsFreeMode = nil
+            status = .error(error.localizedDescription)
+            OverlayWindowController.shared.hide()
+        }
+    }
+
+    /// Mirrors stopHandsFreeSession's file-based teardown: stop capturing
+    /// right away, but keep the WebSocket open until the host confirms
+    /// (the "done" event) so a sentence that was still being spoken when
+    /// the hotkey was tapped again still gets flushed, transcribed and
+    /// pasted instead of discarded.
+    private func stopHostListening(mode: DictationMode) {
+        handsFreeMode = nil
+        noSpeechTimer?.invalidate()
+        noSpeechTimer = nil
+        pcmStreamer?.stop()
+        pcmStreamer = nil
+        status = .transcribing
+        OverlayWindowController.shared.show(.transcribing)
+        listenSession?.stop()
+    }
+
+    private func scheduleNoSpeechTimeout(mode: DictationMode) {
+        noSpeechTimer?.invalidate()
+        noSpeechTimer = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.handsFreeMode == mode, self.listenSession != nil else { return }
+                self.stopHostListening(mode: mode)
+            }
+        }
+    }
+
+    /// Handles every event HostListenSession reports. The host's VAD does
+    /// the segmentation that VoiceActivityMonitor does on the cloud path;
+    /// `partial` (live in-progress text) isn't surfaced in the UI yet.
+    private func handleListenEvent(_ event: HostListenSession.Event, mode: DictationMode) {
+        switch event {
+        case .ready, .partial:
+            break
+        case .speechStart:
+            noSpeechTimer?.invalidate()
+            noSpeechTimer = nil
+        case .speechEnd:
+            if handsFreeMode == mode {
+                scheduleNoSpeechTimeout(mode: mode)
+            }
+        case .final(_, let text, let translatedText):
+            let textToPaste = mode == .translate ? (translatedText ?? text) : text
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { break }
+            HistoryStore.shared.add(mode: mode, text: text, translatedText: translatedText)
+            injector.paste(textToPaste)
+            let stillListening = handsFreeMode == mode
+            let holdSeconds: TimeInterval = stillListening ? 2 : 3
+            pendingResultFlash = true
+            OverlayWindowController.shared.show(.result(text: text, translatedText: translatedText), autoHideAfter: holdSeconds)
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(holdSeconds * 1_000_000_000))
+                pendingResultFlash = false
+                if stillListening, handsFreeMode == mode {
+                    OverlayWindowController.shared.show(.listening)
+                }
+            }
+        case .utteranceError(_, let message):
+            // Don't tear down the session over one bad utterance — the
+            // host keeps listening for the next one regardless.
+            print("[OpenVoice] host listen utterance error: \(message)")
+        case .connectionError(let message):
+            print("[OpenVoice] host listen connection error: \(message)")
+            noSpeechTimer?.invalidate()
+            noSpeechTimer = nil
+            pcmStreamer?.stop()
+            pcmStreamer = nil
+            listenSession = nil
+            handsFreeMode = nil
+            status = .error(message)
+            OverlayWindowController.shared.hide()
+        case .done:
+            if !pendingResultFlash {
+                OverlayWindowController.shared.hide()
+            }
+            listenSession = nil
+            status = .idle
         }
     }
 

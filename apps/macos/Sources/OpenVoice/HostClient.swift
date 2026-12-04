@@ -34,13 +34,17 @@ final class HostClient {
     /// capabilities' `output_languages`). Falls back to treating the value
     /// as already being a code (e.g. a user who typed "zh" into the custom
     /// field), since Settings' language field predates this host and still
-    /// stores free text by default.
+    /// stores free text by default. Shared with HostListenSession.
     private static let languageCodes: [String: String] = [
         "english": "en",
         "chinese": "zh",
         "japanese": "ja",
         "korean": "ko",
     ]
+
+    static func outputLanguageCode(for displayName: String) -> String {
+        languageCodes[displayName.lowercased()] ?? displayName
+    }
 
     private var baseURL: URL {
         URL(string: AppSettings.shared.localHostBaseURL) ?? URL(string: "http://127.0.0.1:8765")!
@@ -95,7 +99,7 @@ final class HostClient {
         var options: [String: Any] = ["language": "auto"]
         if let targetLanguage, !targetLanguage.isEmpty {
             options["mode"] = "translate"
-            options["output_language"] = Self.languageCodes[targetLanguage.lowercased()] ?? targetLanguage
+            options["output_language"] = Self.outputLanguageCode(for: targetLanguage)
         } else {
             options["mode"] = "transcribe"
         }
