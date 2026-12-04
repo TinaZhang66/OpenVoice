@@ -8,8 +8,10 @@ Three hotkeys, three modes (Settings → Hotkeys):
 
 - **Transcribe** — pastes the raw transcript.
 - **Translate** — translates into the language set in Settings, then pastes.
-- **Respond** — answers what you said (spoken Q&A, with conversation
+- **Agent** — answers what you said (spoken Q&A, with conversation
   history across utterances in one session), then pastes the answer.
+  Called "respond" in `DictationMode`/the host API; shown as "Agent" in
+  the UI.
 
 All three stream continuously to the local host's `/v1/listen` WebSocket
 (`../../host`) — raw PCM16 audio out, live partial text and a final
@@ -109,7 +111,7 @@ permission is missing, so "nothing happens" is the normal symptom.
 - Vocabulary (the "个人词库" tab) is sent as `options.dictionary` on every
   listen session, but isn't surfaced anywhere in the UI beyond that — no
   per-term aliases editor yet, just a flat word list.
-- Respond mode has no MCP tool calling or confirm UI wired up on the
+- Agent mode has no MCP tool calling or confirm UI wired up on the
   client side yet, even once the host has tools configured.
 - Speaker labels (Settings → Speaker Labels) need the host started with
   `OPENVOICE_SPEAKER_MODEL` set — see `host/sessions/models/README.md`.

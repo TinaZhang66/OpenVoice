@@ -26,8 +26,8 @@ struct ModelsView: View {
                 .disabled(!fastAvailable)
 
                 Text(fastAvailable
-                     ? tr("Fast uses a smaller, 4-bit speech model for lower latency; Accurate uses the full model. Applies to Transcribe, Translate, and Respond.",
-                          "快速使用更小的 4-bit 语音模型以降低延迟；精确使用完整模型。对转写、翻译、问答均生效。")
+                     ? tr("Fast uses a smaller, 4-bit speech model for lower latency; Accurate uses the full model. Applies to Transcribe, Translate, and Agent.",
+                          "快速使用更小的 4-bit 语音模型以降低延迟；精确使用完整模型。对转写、翻译、Agent 均生效。")
                      : tr("This host wasn't started with a fast speech model (OPENVOICE_ASR_FAST_URL), so only Accurate is available.",
                           "这个 Host 启动时没有配置快速语音模型（OPENVOICE_ASR_FAST_URL），所以目前只能用精确模式。"))
                     .font(.caption)

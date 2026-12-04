@@ -18,7 +18,7 @@ final class OverlayState: ObservableObject {
     @Published var content: OverlayContent = .listening
     /// Which hotkey's session is running — shown as a small label above
     /// the content so it's clear at a glance whether this is Transcribe/
-    /// Translate/Respond. Set by OverlayWindowController.show(_:mode:),
+    /// Translate/Agent. Set by OverlayWindowController.show(_:mode:),
     /// cleared on hide().
     @Published var mode: DictationMode?
 }

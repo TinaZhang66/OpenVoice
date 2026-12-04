@@ -53,7 +53,9 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(translateHotkeyOption.rawValue, forKey: Keys.translateHotkeyOption) }
     }
 
-    /// Respond mode (spoken Q&A) — see DictationMode.respond.
+    /// Agent mode (spoken Q&A; "respond" in DictationMode/the host API,
+    /// shown to the user as "Agent" everywhere in the UI) — see
+    /// DictationMode.respond.
     @Published var respondHotkeyOption: HotkeyOption {
         didSet { UserDefaults.standard.set(respondHotkeyOption.rawValue, forKey: Keys.respondHotkeyOption) }
     }
