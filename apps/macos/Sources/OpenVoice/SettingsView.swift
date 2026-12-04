@@ -21,8 +21,13 @@ struct SettingsView: View {
                         Text(option.displayName).tag(option)
                     }
                 }
-                Text(tr("Tap a key to start listening hands-free — no need to hold it. It keeps transcribing sentence by sentence as you pause between them, until you tap the same key again to stop. Transcribe pastes the raw transcript. Translate always translates it (see below) before pasting. The two keys can't both be set to the same key.",
-                        "按一下即可开始免提聆听，不需要按住。只要你停顿换气，它就会自动把刚说的那句识别并粘贴，然后继续听下一句，直到再按一次同一个键才停止。转写会直接粘贴原文；翻译会先翻译（见下方目标语言）再粘贴。两个热键不能设成同一个键。"))
+                Picker(tr("Respond", "问答"), selection: $settings.respondHotkeyOption) {
+                    ForEach(respondHotkeyChoices) { option in
+                        Text(option.displayName).tag(option)
+                    }
+                }
+                Text(tr("Tap a key to start listening hands-free — no need to hold it. It keeps transcribing sentence by sentence as you pause between them, until you tap the same key again to stop. Transcribe pastes the raw transcript. Translate always translates it (see below) before pasting. Respond answers what you said instead of transcribing it, and pastes the answer — it only works with the local host (below), regardless of the cloud/local toggle. No two of these can be set to the same key.",
+                        "按一下即可开始免提聆听，不需要按住。只要你停顿换气，它就会自动把刚说的那句识别并粘贴，然后继续听下一句，直到再按一次同一个键才停止。转写会直接粘贴原文；翻译会先翻译（见下方目标语言）再粘贴；问答会回答你说的内容而不是转写它，并粘贴回答——这个模式只能用本地 Host（见下方），跟云端/本地开关无关。三个热键不能设成同一个键。"))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -113,15 +118,19 @@ struct SettingsView: View {
         }
     }
 
-    /// Excludes whatever the other hotkey is currently set to, so the user
-    /// can't bind both features to the same physical key (which would fire
-    /// both HotkeyManagers for the same press).
+    /// Excludes whatever the other two hotkeys are currently set to, so the
+    /// user can't bind two features to the same physical key (which would
+    /// fire multiple HotkeyManagers for the same press).
     private var transcribeHotkeyChoices: [HotkeyOption] {
-        HotkeyOption.allCases.filter { $0 != settings.translateHotkeyOption }
+        HotkeyOption.allCases.filter { $0 != settings.translateHotkeyOption && $0 != settings.respondHotkeyOption }
     }
 
     private var translateHotkeyChoices: [HotkeyOption] {
-        HotkeyOption.allCases.filter { $0 != settings.transcribeHotkeyOption }
+        HotkeyOption.allCases.filter { $0 != settings.transcribeHotkeyOption && $0 != settings.respondHotkeyOption }
+    }
+
+    private var respondHotkeyChoices: [HotkeyOption] {
+        HotkeyOption.allCases.filter { $0 != settings.transcribeHotkeyOption && $0 != settings.translateHotkeyOption }
     }
 
     private func refreshHealth() async {

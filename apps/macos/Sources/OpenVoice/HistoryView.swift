@@ -49,7 +49,7 @@ private struct HistoryRow: View {
         } label: {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
-                    Image(systemName: entry.mode == .translate ? "character.bubble" : "waveform")
+                    Image(systemName: iconName(for: entry.mode))
                         .foregroundStyle(.secondary)
                     Text(entry.date, style: .date) + Text(" ") + Text(entry.date, style: .time)
                 }
@@ -69,5 +69,13 @@ private struct HistoryRow: View {
             .padding(.vertical, 2)
         }
         .buttonStyle(.plain)
+    }
+
+    private func iconName(for mode: DictationMode) -> String {
+        switch mode {
+        case .translate: return "character.bubble"
+        case .respond: return "bubble.left.and.bubble.right"
+        case .transcribe: return "waveform"
+        }
     }
 }

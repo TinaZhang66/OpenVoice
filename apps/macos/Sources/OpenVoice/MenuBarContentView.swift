@@ -94,8 +94,8 @@ struct MenuBarContentView: View {
         switch controller.status {
         case .idle:
             return tr(
-                "\(settings.transcribeHotkeyOption.displayName) transcribes · \(settings.translateHotkeyOption.displayName) translates",
-                "\(settings.transcribeHotkeyOption.displayName) 转写 · \(settings.translateHotkeyOption.displayName) 翻译"
+                "\(settings.transcribeHotkeyOption.displayName) transcribes · \(settings.translateHotkeyOption.displayName) translates · \(settings.respondHotkeyOption.displayName) responds",
+                "\(settings.transcribeHotkeyOption.displayName) 转写 · \(settings.translateHotkeyOption.displayName) 翻译 · \(settings.respondHotkeyOption.displayName) 问答"
             )
         case .listening:
             return tr("Listening… (tap the hotkey again to stop)", "正在聆听…（再按一次热键可停止）")

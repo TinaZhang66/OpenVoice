@@ -24,10 +24,13 @@ final class HostListenSession {
 
     private var task: URLSessionWebSocketTask?
     private let onEvent: (Event) -> Void
-    private let isTranslate: Bool
+    /// Translate and respond both put their "headline" text (translation /
+    /// answer) in the host's `text` field and the raw heard speech in
+    /// `raw` — see the .final case in handle(). Transcribe only has one.
+    private let usesAnswerSlot: Bool
 
     init(mode: DictationMode, targetLanguage: String?, onEvent: @escaping (Event) -> Void) {
-        self.isTranslate = mode == .translate
+        self.usesAnswerSlot = mode == .translate || mode == .respond
         self.onEvent = onEvent
 
         var base = AppSettings.shared.localHostBaseURL
@@ -45,10 +48,19 @@ final class HostListenSession {
         receiveLoop()
 
         var options: [String: Any] = ["language": "auto"]
-        if isTranslate, let targetLanguage, !targetLanguage.isEmpty {
+        switch mode {
+        case .translate:
             options["mode"] = "translate"
-            options["output_language"] = HostClient.outputLanguageCode(for: targetLanguage)
-        } else {
+            if let targetLanguage, !targetLanguage.isEmpty {
+                options["output_language"] = HostClient.outputLanguageCode(for: targetLanguage)
+            }
+        case .respond:
+            // No output_language: respond answers in whatever language it
+            // was asked in, same as the demo client's default. No MCP
+            // tools are enabled on the host yet, so this is Q&A only —
+            // no tool/confirm events will arrive.
+            options["mode"] = "respond"
+        case .transcribe:
             options["mode"] = "transcribe"
         }
         sendJSON([
@@ -118,7 +130,7 @@ final class HostListenSession {
             let result = obj["result"] as? [String: Any] ?? [:]
             let text = result["text"] as? String ?? ""
             let raw = result["raw"] as? String ?? text
-            onEvent(.final(utterance: utterance, text: isTranslate ? raw : text, translatedText: isTranslate ? text : nil))
+            onEvent(.final(utterance: utterance, text: usesAnswerSlot ? raw : text, translatedText: usesAnswerSlot ? text : nil))
         case "error":
             let message = (obj["error"] as? [String: Any])?["message"] as? String ?? "Unknown error."
             onEvent(.utteranceError(utterance: utterance, message: message))

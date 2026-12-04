@@ -1,11 +1,15 @@
 import Combine
 import Foundation
 
-/// Transcription and translation are two separate features — same speech
-/// input, different hotkey, different handling of the gateway's response.
+/// Transcription, translation and respond are three separate features —
+/// same speech input, different hotkey, different handling of the
+/// response. Respond only exists on the local host (PR3's /v1/listen
+/// respond mode): there's no cloud-gateway equivalent, so it always
+/// streams there regardless of AppSettings.useLocalHost.
 enum DictationMode: String, Codable {
     case transcribe
     case translate
+    case respond
 }
 
 /// Owns the whole hands-free dictation loop for both hotkeys: tap the
@@ -24,6 +28,7 @@ final class DictationController: ObservableObject {
     private let injector = TextInjector()
     private var transcribeHotkey: HotkeyManager?
     private var translateHotkey: HotkeyManager?
+    private var respondHotkey: HotkeyManager?
 
     /// Which mode's hands-free session is running, across however many
     /// speech segments it ends up containing — nil when nothing is
@@ -51,15 +56,16 @@ final class DictationController: ObservableObject {
         // Either hotkey can change any time the Settings window is open;
         // rebuild both monitors so a new key takes effect without an app
         // restart.
-        settingsSubscription = Publishers.Merge(
+        settingsSubscription = Publishers.Merge3(
             AppSettings.shared.$transcribeHotkeyOption.dropFirst().map { _ in () },
-            AppSettings.shared.$translateHotkeyOption.dropFirst().map { _ in () }
+            AppSettings.shared.$translateHotkeyOption.dropFirst().map { _ in () },
+            AppSettings.shared.$respondHotkeyOption.dropFirst().map { _ in () }
         )
         .sink { [weak self] _ in self?.rebuildHotkeyManagers() }
     }
 
     private func rebuildHotkeyManagers() {
-        print("[OpenVoice] rebuildHotkeyManagers: transcribe=\(AppSettings.shared.transcribeHotkeyOption.rawValue), translate=\(AppSettings.shared.translateHotkeyOption.rawValue)")
+        print("[OpenVoice] rebuildHotkeyManagers: transcribe=\(AppSettings.shared.transcribeHotkeyOption.rawValue), translate=\(AppSettings.shared.translateHotkeyOption.rawValue), respond=\(AppSettings.shared.respondHotkeyOption.rawValue)")
         transcribeHotkey = HotkeyManager(
             option: AppSettings.shared.transcribeHotkeyOption,
             onTap: { [weak self] in self?.toggleHandsFree(mode: .transcribe) }
@@ -67,6 +73,10 @@ final class DictationController: ObservableObject {
         translateHotkey = HotkeyManager(
             option: AppSettings.shared.translateHotkeyOption,
             onTap: { [weak self] in self?.toggleHandsFree(mode: .translate) }
+        )
+        respondHotkey = HotkeyManager(
+            option: AppSettings.shared.respondHotkeyOption,
+            onTap: { [weak self] in self?.toggleHandsFree(mode: .respond) }
         )
     }
 
@@ -94,7 +104,10 @@ final class DictationController: ObservableObject {
     private func startHandsFreeSession(mode: DictationMode) {
         handsFreeMode = mode
         status = .listening
-        if AppSettings.shared.useLocalHost {
+        // Respond mode only exists on the local host (no gateway
+        // equivalent) — it streams there regardless of the useLocalHost
+        // toggle, which only chooses the backend for transcribe/translate.
+        if mode == .respond || AppSettings.shared.useLocalHost {
             startHostListening(mode: mode)
         } else {
             startSegment(mode: mode)
@@ -192,7 +205,7 @@ final class DictationController: ObservableObject {
                 scheduleNoSpeechTimeout(mode: mode)
             }
         case .final(_, let text, let translatedText):
-            let textToPaste = mode == .translate ? (translatedText ?? text) : text
+            let textToPaste = (mode == .translate || mode == .respond) ? (translatedText ?? text) : text
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { break }
             HistoryStore.shared.add(mode: mode, text: text, translatedText: translatedText)
             injector.paste(textToPaste)

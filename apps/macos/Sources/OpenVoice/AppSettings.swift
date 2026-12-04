@@ -56,6 +56,12 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(translateHotkeyOption.rawValue, forKey: Keys.translateHotkeyOption) }
     }
 
+    /// Respond mode (spoken Q&A) only exists on the local host — see
+    /// DictationMode.respond.
+    @Published var respondHotkeyOption: HotkeyOption {
+        didSet { UserDefaults.standard.set(respondHotkeyOption.rawValue, forKey: Keys.respondHotkeyOption) }
+    }
+
     /// The language the translate hotkey translates into, e.g. "English",
     /// "Chinese" — sent to the gateway as free text, which forwards it into
     /// an LLM translation prompt. Only used for the translate hotkey; the
@@ -91,6 +97,7 @@ final class AppSettings: ObservableObject {
         static let localHostBaseURL = "localHostBaseURL"
         static let transcribeHotkeyOption = "transcribeHotkeyOption"
         static let translateHotkeyOption = "translateHotkeyOption"
+        static let respondHotkeyOption = "respondHotkeyOption"
         static let targetLanguage = "targetLanguage"
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let asrModel = "asrModel"
@@ -105,6 +112,7 @@ final class AppSettings: ObservableObject {
         localHostBaseURL = defaults.string(forKey: Keys.localHostBaseURL) ?? "http://127.0.0.1:8765"
         transcribeHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.transcribeHotkeyOption) ?? "") ?? .rightOption
         translateHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.translateHotkeyOption) ?? "") ?? .rightCommand
+        respondHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.respondHotkeyOption) ?? "") ?? .rightControl
         targetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? "English"
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
         asrModel = defaults.string(forKey: Keys.asrModel) ?? ""
