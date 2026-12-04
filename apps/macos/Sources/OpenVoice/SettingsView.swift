@@ -45,7 +45,7 @@ struct SettingsView: View {
                 }
 
                 if selectedPreset == "__custom__" {
-                    TextField(tr("Type a target language, e.g. German", "输入目标语言，例如 German"), text: $settings.targetLanguage)
+                    TextField(tr("Type a target language, e.g. Swahili", "输入目标语言，例如 Swahili"), text: $settings.targetLanguage)
                         .textFieldStyle(.roundedBorder)
                 }
 
