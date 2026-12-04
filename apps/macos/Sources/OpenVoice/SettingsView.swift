@@ -33,6 +33,27 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section(tr("Pause Detection", "停顿检测")) {
+                HStack {
+                    Text(tr("Cutoff after pause", "停顿截断时长"))
+                    Spacer()
+                    Text("\(settings.endSilenceMs) ms")
+                        .foregroundStyle(.secondary)
+                }
+                Slider(
+                    value: Binding(
+                        get: { Double(settings.endSilenceMs) },
+                        set: { settings.endSilenceMs = Int($0) }
+                    ),
+                    in: 200...2000,
+                    step: 50
+                )
+                Text(tr("How long a pause has to be before the current sentence is considered finished, finalized, and pasted — applies to every hotkey. Shorter feels snappier but risks cutting off slow speakers mid-sentence; longer is more patient but adds latency before pasting. 200–2000 ms (the host's own limit).",
+                        "说话停顿超过这个时长，就认为这句话说完了，立即识别并粘贴——对三个热键都生效。设得短响应更快，但说话慢的人容易被提前截断；设得长更耐心等待，但粘贴会慢一点。范围 200–2000 毫秒（host 本身的限制）。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section(tr("Translation", "翻译")) {
                 Picker(tr("Translate to", "翻译目标语言"), selection: $selectedPreset) {
                     ForEach(languagePresets, id: \.value) { preset in

@@ -84,6 +84,17 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(speedPreference, forKey: Keys.speedPreference) }
     }
 
+    /// How long a silence has to be, while listening, before the host
+    /// decides the current sentence is finished and cuts it off there
+    /// (host/sessions/app.py's VAD tuning: `vad.end_silence_ms`, clamped to
+    /// its valid 200–2000 range). Sent on every /v1/listen session — see
+    /// HostListenSession. Shorter feels snappier but risks cutting off
+    /// slow speakers mid-sentence; longer is more patient but adds latency
+    /// before pasting.
+    @Published var endSilenceMs: Int {
+        didSet { UserDefaults.standard.set(endSilenceMs, forKey: Keys.endSilenceMs) }
+    }
+
     private enum Keys {
         static let appLanguage = "appLanguage"
         static let hostBaseURL = "localHostBaseURL"  // unchanged key name: keeps the setting across this rename
@@ -94,6 +105,7 @@ final class AppSettings: ObservableObject {
         static let targetLanguage = "targetLanguage"
         static let hasCompletedOnboarding = "hasCompletedOnboarding"
         static let speedPreference = "speedPreference"
+        static let endSilenceMs = "endSilenceMs"
     }
 
     private init() {
@@ -107,5 +119,6 @@ final class AppSettings: ObservableObject {
         targetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? "English"
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
         speedPreference = defaults.string(forKey: Keys.speedPreference) ?? "accurate"
+        endSilenceMs = (defaults.object(forKey: Keys.endSilenceMs) as? Int).map { min(max($0, 200), 2000) } ?? 900
     }
 }
