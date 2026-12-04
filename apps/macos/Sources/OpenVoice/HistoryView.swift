@@ -10,7 +10,8 @@ struct HistoryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(tr("Click an entry to copy it back to the clipboard.", "点击一条记录可把它重新复制到剪贴板。"))
+                Text(tr("Click an entry to expand or collapse it; use the copy icon to copy it to the clipboard.",
+                        "点击一条记录可展开或折叠；点击复制图标可复制到剪贴板。"))
                     .font(.callout)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -40,38 +41,56 @@ struct HistoryView: View {
 
 private struct HistoryRow: View {
     let entry: TranscriptEntry
+    @State private var isExpanded = false
 
     var body: some View {
-        Button {
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            pasteboard.setString(entry.translatedText ?? entry.text, forType: .string)
-        } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Image(systemName: iconName(for: entry.mode))
-                        .foregroundStyle(.secondary)
-                    Text(entry.date, style: .date) + Text(" ") + Text(entry.date, style: .time)
-                    if let speakerLabel = entry.speakerLabel {
-                        Text("· \(speakerLabel)")
-                    }
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                Image(systemName: iconName(for: entry.mode))
+                    .foregroundStyle(.secondary)
+                Text(entry.date, style: .date) + Text(" ") + Text(entry.date, style: .time)
+                if let speakerLabel = entry.speakerLabel {
+                    Text("· \(speakerLabel)")
                 }
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-
-                Text(entry.text)
-                    .font(.body)
-                    .lineLimit(2)
-                if let translated = entry.translatedText, !translated.isEmpty {
-                    Text("→ \(translated)")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                Spacer()
+                Image(systemName: isExpanded ? "chevron.up" : "chevron.down")
+                    .foregroundStyle(.tertiary)
+                Button {
+                    copyToClipboard()
+                } label: {
+                    Image(systemName: "doc.on.doc")
                 }
+                .buttonStyle(.plain)
+                .help(tr("Copy to clipboard", "复制到剪贴板"))
             }
-            .padding(.vertical, 2)
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+
+            Text(entry.text)
+                .font(.body)
+                .lineLimit(isExpanded ? nil : 2)
+                .textSelection(.enabled)
+            if let translated = entry.translatedText, !translated.isEmpty {
+                Text("→ \(translated)")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(isExpanded ? nil : 2)
+                    .textSelection(.enabled)
+            }
         }
-        .buttonStyle(.plain)
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+        .onTapGesture {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                isExpanded.toggle()
+            }
+        }
+    }
+
+    private func copyToClipboard() {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(entry.translatedText ?? entry.text, forType: .string)
     }
 
     private func iconName(for mode: DictationMode) -> String {
