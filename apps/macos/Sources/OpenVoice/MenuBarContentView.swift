@@ -8,12 +8,15 @@ struct MenuBarContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 8) {
                 Text("OpenVoice")
                     .font(.subheadline.bold())
                     .foregroundStyle(.secondary)
 
-                statusView
+                Text(statusLine)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .foregroundStyle(isErrorStatus ? .red : .primary)
             }
             .padding([.horizontal, .top])
             .padding(.bottom, 8)
@@ -52,101 +55,39 @@ struct MenuBarContentView: View {
 
             Divider()
 
-            // Plain, full-width rows instead of default bordered Buttons —
-            // "Settings…" and "Quit OpenVoice" are different lengths, so
-            // bordered buttons hugging their own text came out as two
-            // differently-sized pills that didn't line up with each other.
-            VStack(alignment: .leading, spacing: 0) {
-                MenuRow(title: tr("Settings…", "设置…")) {
+            VStack(alignment: .leading, spacing: 2) {
+                Button(tr("Settings…", "设置…")) {
                     openWindow(id: "settings")
                     NSApp.activate(ignoringOtherApps: true)
                 }
-                MenuRow(title: tr("Quit OpenVoice", "退出 OpenVoice")) {
+
+                Button(tr("Quit OpenVoice", "退出 OpenVoice")) {
                     NSApplication.shared.terminate(nil)
                 }
             }
-            .padding(.vertical, 6)
+            .padding()
         }
         .frame(width: 320)
     }
 
-    /// One row per hotkey when idle — an icon + mode name on the left, the
-    /// physical key shown as a small badge on the right (like a native
-    /// menu's keyboard-shortcut hint), rather than plain "key Mode" text at
-    /// headline size x3, which read as a dense, undifferentiated block.
-    /// Every other status is a single headline-weight line, since those
-    /// describe one thing actively happening, not three independent
-    /// hotkeys sitting idle.
-    @ViewBuilder
-    private var statusView: some View {
+    private var isErrorStatus: Bool {
+        if case .error = controller.status { return true }
+        return false
+    }
+
+    private var statusLine: String {
         switch controller.status {
         case .idle:
-            VStack(alignment: .leading, spacing: 6) {
-                hotkeyRow(mode: .transcribe, key: settings.transcribeHotkeyOption.displayName)
-                hotkeyRow(mode: .translate, key: settings.translateHotkeyOption.displayName)
-                hotkeyRow(mode: .respond, key: settings.respondHotkeyOption.displayName)
-            }
+            return tr(
+                "\(settings.transcribeHotkeyOption.displayName) Transcribe · \(settings.translateHotkeyOption.displayName) Translate · \(settings.respondHotkeyOption.displayName) Agent",
+                "\(settings.transcribeHotkeyOption.displayName) 转写 · \(settings.translateHotkeyOption.displayName) 翻译 · \(settings.respondHotkeyOption.displayName) Agent"
+            )
         case .listening:
-            Text(tr("Listening… (tap the hotkey again to stop)", "正在聆听…（再按一次热键可停止）"))
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
+            return tr("Listening… (tap the hotkey again to stop)", "正在聆听…（再按一次热键可停止）")
         case .transcribing:
-            Text(tr("Transcribing…", "正在识别…"))
-                .font(.headline)
+            return tr("Transcribing…", "正在识别…")
         case .error(let message):
-            Text(tr("Error: ", "出错：") + message)
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-                .foregroundStyle(.red)
+            return tr("Error: ", "出错：") + message
         }
-    }
-
-    private func hotkeyRow(mode: DictationMode, key: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: mode.iconName)
-                .foregroundStyle(.secondary)
-                .frame(width: 18)
-            Text(mode.label)
-                .font(.callout)
-            Spacer()
-            Text(key)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(Color.primary.opacity(0.08))
-                )
-        }
-    }
-}
-
-/// A full-width, flat menu-item-style row — used instead of a bordered
-/// Button so every row in the dropdown's action list is the same width
-/// (hugging the popover's width, not its own label) and lines up with
-/// its neighbors regardless of how long its title is.
-private struct MenuRow: View {
-    let title: String
-    let action: () -> Void
-    @State private var isHovering = false
-
-    var body: some View {
-        Button(action: action) {
-            Text(title)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .buttonStyle(.plain)
-        // Matches the header/"Recent" sections' default .padding(.horizontal)
-        // above, so every row's text starts at the same left edge.
-        .padding(.horizontal)
-        .padding(.vertical, 6)
-        .background(
-            RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(isHovering ? Color.primary.opacity(0.08) : Color.clear)
-        )
-        .contentShape(Rectangle())
-        .onHover { isHovering = $0 }
     }
 }
