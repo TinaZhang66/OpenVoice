@@ -32,6 +32,19 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(gatewayBaseURL, forKey: Keys.gatewayBaseURL) }
     }
 
+    /// When on, DictationController sends audio to the local host
+    /// (HostClient) instead of the cloud gateway (GatewayClient) — Phase 1
+    /// of adopting PR3's local-model host. Off by default since the host
+    /// needs its model servers running (host/workers/start_local.sh), which
+    /// the cloud gateway doesn't.
+    @Published var useLocalHost: Bool {
+        didSet { UserDefaults.standard.set(useLocalHost, forKey: Keys.useLocalHost) }
+    }
+
+    @Published var localHostBaseURL: String {
+        didSet { UserDefaults.standard.set(localHostBaseURL, forKey: Keys.localHostBaseURL) }
+    }
+
     /// Transcription and translation are two separate features, each with
     /// its own hotkey — holding one pastes the raw transcript, holding the
     /// other always translates it. No shared "translation on/off" toggle.
@@ -74,6 +87,8 @@ final class AppSettings: ObservableObject {
     private enum Keys {
         static let appLanguage = "appLanguage"
         static let gatewayBaseURL = "gatewayBaseURL"
+        static let useLocalHost = "useLocalHost"
+        static let localHostBaseURL = "localHostBaseURL"
         static let transcribeHotkeyOption = "transcribeHotkeyOption"
         static let translateHotkeyOption = "translateHotkeyOption"
         static let targetLanguage = "targetLanguage"
@@ -86,6 +101,8 @@ final class AppSettings: ObservableObject {
         let defaults = UserDefaults.standard
         appLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.appLanguage) ?? "") ?? .english
         gatewayBaseURL = defaults.string(forKey: Keys.gatewayBaseURL) ?? "http://127.0.0.1:8000"
+        useLocalHost = defaults.bool(forKey: Keys.useLocalHost)
+        localHostBaseURL = defaults.string(forKey: Keys.localHostBaseURL) ?? "http://127.0.0.1:8765"
         transcribeHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.transcribeHotkeyOption) ?? "") ?? .rightOption
         translateHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.translateHotkeyOption) ?? "") ?? .rightCommand
         targetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? "English"

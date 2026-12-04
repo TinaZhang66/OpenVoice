@@ -20,6 +20,7 @@ final class DictationController: ObservableObject {
 
     private let recorder = AudioRecorder()
     private let gateway = GatewayClient()
+    private let hostClient = HostClient()
     private let injector = TextInjector()
     private var transcribeHotkey: HotkeyManager?
     private var translateHotkey: HotkeyManager?
@@ -171,27 +172,41 @@ final class DictationController: ObservableObject {
         // the transcribe hotkey always gets the raw transcript back.
         let targetLanguage = mode == .translate ? AppSettings.shared.targetLanguage : nil
         let vocabulary = VocabularyStore.shared.promptHint
+        let useLocalHost = AppSettings.shared.useLocalHost
         do {
-            print("[OpenVoice] POSTing to gateway (mode=\(mode), target_language=\(targetLanguage ?? "none"))...")
-            let result = try await gateway.transcribe(
-                audioFileURL: audioURL,
-                targetLanguage: targetLanguage,
-                vocabulary: vocabulary,
-                asrModel: AppSettings.shared.asrModel,
-                llmModel: AppSettings.shared.llmModel
-            )
-            print("[OpenVoice] got text: \(result.text), translated: \(result.translatedText ?? "-")")
+            print("[OpenVoice] POSTing to \(useLocalHost ? "local host" : "gateway") (mode=\(mode), target_language=\(targetLanguage ?? "none"))...")
+            let text: String
+            let translatedText: String?
+            if useLocalHost {
+                // PR3's local host — same request shape, no vocabulary/model
+                // overrides wired up yet (Phase 1: validate the basic
+                // transcribe/translate path only).
+                let result = try await hostClient.transcribe(audioFileURL: audioURL, targetLanguage: targetLanguage)
+                text = result.text
+                translatedText = result.translatedText
+            } else {
+                let result = try await gateway.transcribe(
+                    audioFileURL: audioURL,
+                    targetLanguage: targetLanguage,
+                    vocabulary: vocabulary,
+                    asrModel: AppSettings.shared.asrModel,
+                    llmModel: AppSettings.shared.llmModel
+                )
+                text = result.text
+                translatedText = result.translatedText
+            }
+            print("[OpenVoice] got text: \(text), translated: \(translatedText ?? "-")")
             // An empty transcript (silence, or audio with no detectable
             // speech) must short-circuit here rather than falling through to
             // translation — the translate backend doesn't error on an empty
             // string, it replies with a chatty "please provide text to
             // translate" message, which would otherwise get pasted as if it
             // were a real result.
-            let textToPaste = mode == .translate ? (result.translatedText ?? result.text) : result.text
-            if !result.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                HistoryStore.shared.add(mode: mode, text: result.text, translatedText: result.translatedText)
+            let textToPaste = mode == .translate ? (translatedText ?? text) : text
+            if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                HistoryStore.shared.add(mode: mode, text: text, translatedText: translatedText)
                 injector.paste(textToPaste)
-                OverlayWindowController.shared.show(.result(text: result.text, translatedText: result.translatedText), autoHideAfter: isHandsFreeSegment ? 2 : 3)
+                OverlayWindowController.shared.show(.result(text: text, translatedText: translatedText), autoHideAfter: isHandsFreeSegment ? 2 : 3)
                 if isHandsFreeSegment {
                     // Restore the "Listening…" overlay once the result
                     // flash auto-hides, since recording for the next

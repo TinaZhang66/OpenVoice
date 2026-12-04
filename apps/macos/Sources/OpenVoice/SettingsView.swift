@@ -68,6 +68,18 @@ struct SettingsView: View {
                     .foregroundStyle(.secondary)
             }
 
+            Section(tr("Local Host (Experimental)", "本地 Host（实验性）")) {
+                Toggle(tr("Use local host instead of cloud gateway", "使用本地 Host 代替云端 Gateway"), isOn: $settings.useLocalHost)
+                if settings.useLocalHost {
+                    TextField(tr("Host URL", "Host 地址"), text: $settings.localHostBaseURL)
+                        .textFieldStyle(.roundedBorder)
+                }
+                Text(tr("Runs ASR/LLM models on this Mac (host/workers/start_local.sh) instead of OpenAI — nothing leaves the device. Vocabulary and model-name overrides above don't apply to this backend yet.",
+                        "在本机运行 ASR/LLM 模型（host/workers/start_local.sh），不经过 OpenAI，数据不出设备。上面的词库和模型名覆盖暂不适用于这个后端。"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
             Section(tr("Permissions", "权限")) {
                 Button(tr("Check system permissions…", "检查系统权限…")) {
                     openWindow(id: "onboarding")
