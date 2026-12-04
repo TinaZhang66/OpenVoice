@@ -122,7 +122,7 @@ final class DictationController: ObservableObject {
             }
             pcmStreamer = streamer
             if mode == .respond {
-                AgentChatWindowController.shared.show()
+                AgentChatWindowController.shared.sessionDidStart()
             } else {
                 OverlayWindowController.shared.show(.listening, mode: mode)
             }
@@ -194,6 +194,14 @@ final class DictationController: ObservableObject {
         case .speechEnd:
             if handsFreeMode == mode {
                 scheduleNoSpeechTimeout(mode: mode)
+                if mode == .respond {
+                    // The pause that ends an utterance is also the moment
+                    // the host starts working on its answer — show that
+                    // immediately rather than waiting for stopHostListening
+                    // (which only fires when the whole session ends, not
+                    // between utterances within one).
+                    AgentChatWindowController.shared.setThinking(true)
+                }
             }
         case .final(_, let text, let translatedText, let speakerLabel):
             let textToPaste = (mode == .translate || mode == .respond) ? (translatedText ?? text) : text
@@ -232,14 +240,14 @@ final class DictationController: ObservableObject {
             status = .error(message)
             if mode == .respond {
                 // The chat window itself stays open (it's persistent, not
-                // transient) — just stop showing a stuck "thinking" row.
-                AgentChatWindowController.shared.clearDraft()
+                // transient) — just stop the "Listening…"/"Thinking…" rows.
+                AgentChatWindowController.shared.sessionDidEnd()
             } else {
                 OverlayWindowController.shared.hide()
             }
         case .done:
             if mode == .respond {
-                AgentChatWindowController.shared.clearDraft()
+                AgentChatWindowController.shared.sessionDidEnd()
             } else if !pendingResultFlash {
                 OverlayWindowController.shared.hide()
             }

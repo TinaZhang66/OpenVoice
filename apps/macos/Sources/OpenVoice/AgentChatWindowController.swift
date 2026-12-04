@@ -20,6 +20,13 @@ final class AgentChatState: ObservableObject {
     /// Whether the host is still working on an answer for what was just
     /// heard — shown as a lightweight "thinking" row under the draft.
     @Published var isThinking = false
+    /// True for the whole hands-free Agent session, from the hotkey tap
+    /// that starts it to the one that ends it (or a connection error) —
+    /// drives the "Listening…" row shown whenever nothing's being said
+    /// and no answer is pending, so the window gives *some* sign of life
+    /// immediately on the hotkey tap instead of staying on its empty
+    /// placeholder until the first partial transcript arrives ~0.6s later.
+    @Published var isSessionActive = false
 }
 
 /// A real, persistent window for Agent (the host's "respond" mode)
@@ -46,6 +53,24 @@ final class AgentChatWindowController: NSObject, NSWindowDelegate {
         window.orderFrontRegardless()
     }
 
+    /// Call when a hands-free Agent session starts (the hotkey tap that
+    /// begins it) — shows the window and starts the "Listening…" row.
+    func sessionDidStart() {
+        show()
+        state.isSessionActive = true
+        state.liveQuestion = ""
+        state.isThinking = false
+    }
+
+    /// Call when the session fully ends (the host's "done" event, or a
+    /// connection error) — stops the "Listening…" row. The window itself
+    /// stays open with whatever turns it has; only Clear empties those.
+    func sessionDidEnd() {
+        state.isSessionActive = false
+        state.liveQuestion = ""
+        state.isThinking = false
+    }
+
     /// Appends a finished exchange and clears whatever draft/thinking
     /// state was tracking it.
     func addTurn(question: String, answer: String, speakerLabel: String?) {
@@ -60,11 +85,6 @@ final class AgentChatWindowController: NSObject, NSWindowDelegate {
 
     func setThinking(_ thinking: Bool) {
         state.isThinking = thinking
-    }
-
-    func clearDraft() {
-        state.liveQuestion = ""
-        state.isThinking = false
     }
 
     private func clear() {
@@ -110,7 +130,7 @@ private struct AgentChatView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 18) {
-                        if state.turns.isEmpty && state.liveQuestion.isEmpty && !state.isThinking {
+                        if state.turns.isEmpty && state.liveQuestion.isEmpty && !state.isThinking && !state.isSessionActive {
                             Text(tr("Tap the Agent hotkey and ask something — each exchange will appear here and stay, instead of fading away.",
                                     "按一下 Agent 热键开始提问——每一轮对话都会留在这里，不会消失。"))
                                 .font(.callout)
@@ -123,6 +143,13 @@ private struct AgentChatView: View {
                         }
                         if !state.liveQuestion.isEmpty || state.isThinking {
                             AgentDraftRow(question: state.liveQuestion, isThinking: state.isThinking)
+                        } else if state.isSessionActive {
+                            HStack(spacing: 8) {
+                                Image(systemName: "mic.fill")
+                                    .foregroundStyle(Color.accentColor)
+                                Text(tr("Listening…", "正在聆听…"))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
                         Color.clear.frame(height: 1).id("bottom")
                     }
@@ -131,6 +158,7 @@ private struct AgentChatView: View {
                 .onChange(of: state.turns.count) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: state.liveQuestion) { _, _ in scrollToBottom(proxy) }
                 .onChange(of: state.isThinking) { _, _ in scrollToBottom(proxy) }
+                .onChange(of: state.isSessionActive) { _, _ in scrollToBottom(proxy) }
             }
             Divider()
             HStack {
