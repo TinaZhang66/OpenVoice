@@ -147,12 +147,21 @@ final class DictationController: ObservableObject {
         }
     }
 
-    /// Handles every event HostListenSession reports. `partial` (live
-    /// in-progress text) isn't surfaced in the UI yet.
+    /// Handles every event HostListenSession reports.
     private func handleListenEvent(_ event: HostListenSession.Event, mode: DictationMode) {
         switch event {
-        case .ready, .partial:
+        case .ready:
             break
+        case .partial(_, let text):
+            // Live in-progress text, shown in the overlay while still
+            // listening. Only for transcribe/translate — respond's partial
+            // is the question being asked, not an answer preview, so it
+            // stays off for now. The host always streams the raw heard
+            // speech here, never a partial translation (see OverlayContent
+            // .liveText), so translate mode shows the source language live
+            // and only swaps to the translation once `.final` lands.
+            guard (mode == .transcribe || mode == .translate), handsFreeMode == mode else { break }
+            OverlayWindowController.shared.show(text.isEmpty ? .listening : .liveText(text))
         case .speechStart:
             noSpeechTimer?.invalidate()
             noSpeechTimer = nil

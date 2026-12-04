@@ -2,6 +2,12 @@ import SwiftUI
 
 enum OverlayContent: Equatable {
     case listening
+    /// Transcribe/translate while still listening, updated roughly every
+    /// 0.6s as HostListenSession's `.partial` events arrive — always the
+    /// raw heard speech (the host only streams partials for the ASR step,
+    /// never a partial translation), so translate mode shows the source
+    /// language live and only swaps to the translation once `.final` lands.
+    case liveText(String)
     case transcribing
     case result(text: String, translatedText: String?, speakerLabel: String? = nil)
     case error(String)
@@ -33,6 +39,16 @@ struct OverlayContentView: View {
         switch state.content {
         case .listening:
             statusRow(icon: "mic.fill", text: tr("Listening…", "正在录音…"), tint: .accentColor)
+        case .liveText(let text):
+            HStack(spacing: 10) {
+                Image(systemName: "mic.fill")
+                    .foregroundStyle(Color.accentColor)
+                    .font(.title2)
+                Text(text)
+                    .font(.body)
+                    .lineLimit(3)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         case .transcribing:
             statusRow(icon: "waveform", text: tr("Transcribing…", "正在识别…"), tint: .accentColor)
         case .result(let text, let translatedText, let speakerLabel):
