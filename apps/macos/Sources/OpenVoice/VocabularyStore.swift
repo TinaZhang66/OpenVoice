@@ -35,7 +35,7 @@ final class VocabularyStore: ObservableObject {
         words.append(trimmed)
     }
 
-    func remove(at offsets: IndexSet) {
-        words.remove(atOffsets: offsets)
+    func remove(_ word: String) {
+        words.removeAll { $0 == word }
     }
 }
