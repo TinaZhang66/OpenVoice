@@ -8,7 +8,7 @@ struct MenuBarContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 Text("OpenVoice")
                     .font(.subheadline.bold())
                     .foregroundStyle(.secondary)
@@ -17,13 +17,6 @@ struct MenuBarContentView: View {
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                     .foregroundStyle(controller.status.isError ? .red : .primary)
-
-                Picker(tr("Translate to", "翻译目标语言"), selection: $settings.targetLanguage) {
-                    ForEach(quickLanguagePresets, id: \.value) { preset in
-                        Text(preset.label).tag(preset.value)
-                    }
-                }
-                .pickerStyle(.menu)
             }
             .padding([.horizontal, .top])
             .padding(.bottom, 8)
@@ -63,11 +56,6 @@ struct MenuBarContentView: View {
             Divider()
 
             VStack(alignment: .leading, spacing: 2) {
-                Button(tr("Permissions…", "权限…")) {
-                    openWindow(id: "onboarding")
-                    NSApp.activate(ignoringOtherApps: true)
-                }
-
                 Button(tr("Settings…", "设置…")) {
                     openWindow(id: "settings")
                     NSApp.activate(ignoringOtherApps: true)
@@ -80,18 +68,6 @@ struct MenuBarContentView: View {
             .padding()
         }
         .frame(width: 320)
-    }
-
-    /// LanguagePreset.all plus, if the user set a custom language via the
-    /// full Settings window, a trailing entry for it — so the quick picker
-    /// always has a matching tag for whatever is currently selected.
-    private var quickLanguagePresets: [(label: String, value: String)] {
-        var items = LanguagePreset.all
-        let current = settings.targetLanguage
-        if !items.contains(where: { $0.value == current }) {
-            items.append((label: tr("Custom: ", "自定义：") + current, value: current))
-        }
-        return items
     }
 
     private var statusLine: String {
