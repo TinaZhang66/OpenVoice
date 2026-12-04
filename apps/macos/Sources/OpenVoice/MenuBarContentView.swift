@@ -9,6 +9,10 @@ struct MenuBarContentView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
+                Text("OpenVoice")
+                    .font(.subheadline.bold())
+                    .foregroundStyle(.secondary)
+
                 Text(statusLine)
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)

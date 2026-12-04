@@ -35,11 +35,18 @@ struct OverlayContentView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if let mode = state.mode {
-                Text(mode.label)
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+            // No OS title bar on this borderless HUD, so the product name
+            // has to live in the content itself — folded into the same
+            // small label row as the mode, rather than its own line, to
+            // keep the HUD's footprint the same as before.
+            HStack(spacing: 4) {
+                Text("OpenVoice")
+                if let mode = state.mode {
+                    Text("· \(mode.label)")
+                }
             }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
             content
         }
         .padding(16)

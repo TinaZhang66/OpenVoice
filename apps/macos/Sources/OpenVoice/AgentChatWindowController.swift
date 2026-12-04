@@ -99,7 +99,7 @@ final class AgentChatWindowController: NSObject, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.title = tr("Agent", "Agent")
+        window.title = "OpenVoice — " + tr("Agent", "Agent")
         window.contentView = hosting
         window.level = .floating
         window.isReleasedWhenClosed = false
