@@ -48,6 +48,7 @@ private struct HistoryRow: View {
             HStack(spacing: 6) {
                 Image(systemName: iconName(for: entry.mode))
                     .foregroundStyle(.secondary)
+                Text(entry.mode.label)
                 Text(entry.date, style: .date) + Text(" ") + Text(entry.date, style: .time)
                 if let speakerLabel = entry.speakerLabel {
                     Text("· \(speakerLabel)")

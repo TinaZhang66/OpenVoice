@@ -11,7 +11,10 @@ Three hotkeys, three modes (Settings → Hotkeys):
 - **Agent** — answers what you said (spoken Q&A, with conversation
   history across utterances in one session), then pastes the answer.
   Called "respond" in `DictationMode`/the host API; shown as "Agent" in
-  the UI.
+  the UI. Unlike the other two, Agent doesn't use the transient overlay
+  HUD — it opens a persistent window (`AgentChatWindowController.swift`)
+  that keeps every exchange on screen, appending new ones instead of
+  replacing, across as many Agent sessions as you start.
 
 All three stream continuously to the local host's `/v1/listen` WebSocket
 (`../../host`) — raw PCM16 audio out, live partial text and a final
@@ -39,7 +42,9 @@ Key files under `Sources/OpenVoice/`:
   speaker-enrolment flow in Settings
 - `TextInjector.swift` — clipboard + simulated ⌘V paste
 - `OverlayWindowController.swift` / `OverlayContentView.swift` — the
-  floating status/result HUD
+  floating status/result HUD (Transcribe/Translate only)
+- `AgentChatWindowController.swift` — the persistent, appending chat
+  window Agent mode uses instead
 - `MainWindowView.swift` + `VocabularyView.swift` / `HistoryView.swift` /
   `SettingsView.swift` — the tabbed window
 - `AppSettings.swift` / `VocabularyStore.swift` / `HistoryStore.swift` —

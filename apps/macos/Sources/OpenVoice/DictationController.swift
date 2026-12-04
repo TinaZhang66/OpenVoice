@@ -121,7 +121,11 @@ final class DictationController: ObservableObject {
                 session?.sendAudio(data)
             }
             pcmStreamer = streamer
-            OverlayWindowController.shared.show(.listening, mode: mode)
+            if mode == .respond {
+                AgentChatWindowController.shared.show()
+            } else {
+                OverlayWindowController.shared.show(.listening, mode: mode)
+            }
             scheduleNoSpeechTimeout(mode: mode)
         } catch {
             print("[OpenVoice] PCMStreamer.start() failed: \(error)")
@@ -144,7 +148,11 @@ final class DictationController: ObservableObject {
         pcmStreamer?.stop()
         pcmStreamer = nil
         status = .transcribing
-        OverlayWindowController.shared.show(.transcribing, mode: mode)
+        if mode == .respond {
+            AgentChatWindowController.shared.setThinking(true)
+        } else {
+            OverlayWindowController.shared.show(.transcribing, mode: mode)
+        }
         listenSession?.stop()
     }
 
@@ -168,15 +176,18 @@ final class DictationController: ObservableObject {
         case .ready:
             break
         case .partial(_, let text):
-            // Live in-progress text, shown in the overlay while still
-            // listening. Only for transcribe/translate — respond's partial
-            // is the question being asked, not an answer preview, so it
-            // stays off for now. The host always streams the raw heard
-            // speech here, never a partial translation (see OverlayContent
-            // .liveText), so translate mode shows the source language live
-            // and only swaps to the translation once `.final` lands.
-            guard (mode == .transcribe || mode == .translate), handsFreeMode == mode else { break }
-            OverlayWindowController.shared.show(text.isEmpty ? .listening : .liveText(text), mode: mode)
+            // Live in-progress text. The host always streams the raw heard
+            // speech here, never a partial translation/answer (see
+            // OverlayContent.liveText), so translate mode shows the source
+            // language live and only swaps to the translation once
+            // `.final` lands; for Agent it's the question being asked,
+            // shown as a draft row in AgentChatWindowController.
+            guard handsFreeMode == mode else { break }
+            if mode == .respond {
+                AgentChatWindowController.shared.setLiveQuestion(text)
+            } else {
+                OverlayWindowController.shared.show(text.isEmpty ? .listening : .liveText(text), mode: mode)
+            }
         case .speechStart:
             noSpeechTimer?.invalidate()
             noSpeechTimer = nil
@@ -189,6 +200,12 @@ final class DictationController: ObservableObject {
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { break }
             HistoryStore.shared.add(mode: mode, text: text, translatedText: translatedText, speakerLabel: speakerLabel)
             injector.paste(textToPaste)
+            if mode == .respond {
+                // Appended to the persistent Agent chat window instead of
+                // the transient overlay — see AgentChatWindowController.
+                AgentChatWindowController.shared.addTurn(question: text, answer: translatedText ?? text, speakerLabel: speakerLabel)
+                break
+            }
             let stillListening = handsFreeMode == mode
             let holdSeconds: TimeInterval = stillListening ? 2 : 3
             pendingResultFlash = true
@@ -213,9 +230,17 @@ final class DictationController: ObservableObject {
             listenSession = nil
             handsFreeMode = nil
             status = .error(message)
-            OverlayWindowController.shared.hide()
+            if mode == .respond {
+                // The chat window itself stays open (it's persistent, not
+                // transient) — just stop showing a stuck "thinking" row.
+                AgentChatWindowController.shared.clearDraft()
+            } else {
+                OverlayWindowController.shared.hide()
+            }
         case .done:
-            if !pendingResultFlash {
+            if mode == .respond {
+                AgentChatWindowController.shared.clearDraft()
+            } else if !pendingResultFlash {
                 OverlayWindowController.shared.hide()
             }
             listenSession = nil
