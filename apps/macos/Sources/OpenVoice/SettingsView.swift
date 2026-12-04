@@ -6,7 +6,9 @@ struct SettingsView: View {
     @State private var selectedPreset: String = ""
     @State private var healthText: String = ""
 
-    private let languagePresets: [(label: String, value: String)] = LanguagePreset.all + [("Custom…", "__custom__")]
+    private var languagePresets: [(label: String, value: String)] {
+        LanguagePreset.all + [(tr("Custom…", "自定义…"), "__custom__")]
+    }
 
     var body: some View {
         Form {

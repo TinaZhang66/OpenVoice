@@ -60,14 +60,14 @@ enum HotkeyOption: String, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .rightOption: return "Right Option (⌥)"
-        case .rightCommand: return "Right Command (⌘)"
-        case .rightControl: return "Right Control (⌃)"
-        case .rightShift: return "Right Shift (⇧)"
-        case .leftOption: return "Left Option (⌥)"
-        case .leftCommand: return "Left Command (⌘)"
-        case .leftControl: return "Left Control (⌃)"
-        case .leftShift: return "Left Shift (⇧)"
+        case .rightOption: return tr("Right Option (⌥)", "右 Option (⌥)")
+        case .rightCommand: return tr("Right Command (⌘)", "右 Command (⌘)")
+        case .rightControl: return tr("Right Control (⌃)", "右 Control (⌃)")
+        case .rightShift: return tr("Right Shift (⇧)", "右 Shift (⇧)")
+        case .leftOption: return tr("Left Option (⌥)", "左 Option (⌥)")
+        case .leftCommand: return tr("Left Command (⌘)", "左 Command (⌘)")
+        case .leftControl: return tr("Left Control (⌃)", "左 Control (⌃)")
+        case .leftShift: return tr("Left Shift (⇧)", "左 Shift (⇧)")
         }
     }
 
