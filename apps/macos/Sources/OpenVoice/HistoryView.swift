@@ -42,6 +42,11 @@ struct HistoryView: View {
 private struct HistoryRow: View {
     let entry: TranscriptEntry
     @State private var isExpanded = false
+    /// Briefly true right after a successful copy, to swap the icon to a
+    /// checkmark — the copy itself is silent (NSPasteboard has no
+    /// success/failure callback), so this is just visual confirmation that
+    /// the click registered, not a check that the copy actually worked.
+    @State private var justCopied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -59,7 +64,13 @@ private struct HistoryRow: View {
                 Button {
                     copyToClipboard()
                 } label: {
-                    Image(systemName: "doc.on.doc")
+                    if justCopied {
+                        Label(tr("Copied", "已复制"), systemImage: "checkmark")
+                            .labelStyle(.titleAndIcon)
+                            .foregroundStyle(.green)
+                    } else {
+                        Image(systemName: "doc.on.doc")
+                    }
                 }
                 .buttonStyle(.plain)
                 .help(tr("Copy to clipboard", "复制到剪贴板"))
@@ -92,6 +103,15 @@ private struct HistoryRow: View {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(entry.translatedText ?? entry.text, forType: .string)
+        withAnimation(.easeInOut(duration: 0.1)) {
+            justCopied = true
+        }
+        Task {
+            try? await Task.sleep(nanoseconds: 1_200_000_000)
+            withAnimation(.easeInOut(duration: 0.2)) {
+                justCopied = false
+            }
+        }
     }
 
     private func iconName(for mode: DictationMode) -> String {
