@@ -7,7 +7,7 @@ import Foundation
 /// the host decides where each sentence starts and ends. Protocol: see
 /// host/sessions/app.py's `listen()` and client/demo/index.html's
 /// `startFree()` for the reference implementation this mirrors.
-final class HostListenSession {
+final class HostListenSession: NSObject, URLSessionWebSocketDelegate {
     enum Event {
         case ready
         case speechStart(utterance: Int)
@@ -31,24 +31,22 @@ final class HostListenSession {
     /// answer) in the host's `text` field and the raw heard speech in
     /// `raw` — see the .final case in handle(). Transcribe only has one.
     private let usesAnswerSlot: Bool
+    /// The "start" message, built in init but not sent until the socket
+    /// actually finishes its handshake (urlSession(_:webSocketTask:
+    /// didOpenWithProtocol:) below) — sending it right after resume()
+    /// races ahead of the handshake and fails with "Socket is not
+    /// connected" instead of queuing, at least for a plain ws:// to
+    /// localhost with no subprotocol negotiated.
+    private let startMessage: [String: Any]
+    /// sendAudio can be called (by PCMStreamer's mic callback) before the
+    /// handshake completes — drop those frames rather than hit the same
+    /// "Socket is not connected" error; a few milliseconds of leading
+    /// audio is harmless to lose.
+    private var isOpen = false
 
     init(mode: DictationMode, targetLanguage: String?, onEvent: @escaping (Event) -> Void) {
         self.usesAnswerSlot = mode == .translate || mode == .respond
         self.onEvent = onEvent
-
-        var base = AppSettings.shared.localHostBaseURL
-        if base.hasPrefix("https://") {
-            base = "wss://" + base.dropFirst("https://".count)
-        } else if base.hasPrefix("http://") {
-            base = "ws://" + base.dropFirst("http://".count)
-        }
-        guard let url = URL(string: base)?.appendingPathComponent("v1/listen") else { return }
-
-        let session = URLSession(configuration: .default)
-        let task = session.webSocketTask(with: url)
-        self.task = task
-        task.resume()
-        receiveLoop()
 
         var options: [String: Any] = ["language": "auto"]
         switch mode {
@@ -66,16 +64,45 @@ final class HostListenSession {
         case .transcribe:
             options["mode"] = "transcribe"
         }
-        sendJSON([
+        self.startMessage = [
             "type": "start",
             "audio": ["encoding": "pcm_s16le", "sample_rate": 16000, "channels": 1],
             "options": options,
             "vad": ["model": "silero", "end_silence_ms": 900, "partials": true],
             "speakers": AppSettings.shared.enableSpeakerLabels,
-        ])
+        ]
+        super.init()
+
+        var base = AppSettings.shared.localHostBaseURL
+        if base.hasPrefix("https://") {
+            base = "wss://" + base.dropFirst("https://".count)
+        } else if base.hasPrefix("http://") {
+            base = "ws://" + base.dropFirst("http://".count)
+        }
+        guard let url = URL(string: base)?.appendingPathComponent("v1/listen") else { return }
+
+        let session = URLSession(configuration: .default, delegate: self, delegateQueue: nil)
+        let task = session.webSocketTask(with: url)
+        self.task = task
+        task.resume()
+        receiveLoop()
+    }
+
+    /// Fires once the WebSocket handshake actually completes — only now is
+    /// it safe to send.
+    func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol protocol: String?) {
+        isOpen = true
+        sendJSON(startMessage)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error {
+            onEvent(.connectionError(error.localizedDescription))
+        }
     }
 
     func sendAudio(_ data: Data) {
+        guard isOpen else { return }
         task?.send(.data(data)) { error in
             if let error {
                 print("[OpenVoice] HostListenSession send error: \(error)")
