@@ -10,6 +10,17 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("OpenVoice")
+                .font(.title2.bold())
+                .padding([.horizontal, .top], 20)
+                .padding(.bottom, 4)
+
+            settingsForm
+        }
+    }
+
+    private var settingsForm: some View {
         Form {
             Section(tr("Hotkeys", "热键")) {
                 Picker(tr("Transcribe", "转写"), selection: $settings.transcribeHotkeyOption) {
