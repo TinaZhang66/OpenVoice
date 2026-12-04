@@ -24,6 +24,12 @@ final class OverlayState: ObservableObject {
 }
 
 struct OverlayContentView: View {
+    /// Fixed width; height is intrinsic to the content (see each case's
+    /// lineLimit below) so OverlayWindowController can measure it via
+    /// NSHostingView.fittingSize and resize the window to fit — long
+    /// Agent answers no longer get cut off at a fixed window height.
+    static let width: CGFloat = 400
+
     @ObservedObject var state: OverlayState
     @ObservedObject private var settings = AppSettings.shared
 
@@ -37,7 +43,7 @@ struct OverlayContentView: View {
             content
         }
         .padding(16)
-        .frame(width: 340, height: 100, alignment: .leading)
+        .frame(width: Self.width, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .fill(.regularMaterial)
@@ -58,7 +64,7 @@ struct OverlayContentView: View {
                     .font(.title2)
                 Text(text)
                     .font(.body)
-                    .lineLimit(3)
+                    .lineLimit(6)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         case .transcribing:
@@ -72,12 +78,15 @@ struct OverlayContentView: View {
                 }
                 Text(text)
                     .font(.body)
-                    .lineLimit(2)
+                    .lineLimit(4)
                 if let translatedText, !translatedText.isEmpty {
+                    // Agent's answer lives here (see DictationController) and
+                    // can run to several sentences — much more room than the
+                    // 2-line cap this used to have.
                     Text("→ \(translatedText)")
                         .font(.body)
                         .foregroundStyle(.secondary)
-                        .lineLimit(2)
+                        .lineLimit(10)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
