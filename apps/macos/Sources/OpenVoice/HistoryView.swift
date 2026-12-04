@@ -51,7 +51,7 @@ private struct HistoryRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Image(systemName: iconName(for: entry.mode))
+                Image(systemName: entry.mode.iconName)
                     .foregroundStyle(.secondary)
                 Text(entry.mode.label)
                 Text(entry.date, style: .date) + Text(" ") + Text(entry.date, style: .time)
@@ -111,14 +111,6 @@ private struct HistoryRow: View {
             withAnimation(.easeInOut(duration: 0.2)) {
                 justCopied = false
             }
-        }
-    }
-
-    private func iconName(for mode: DictationMode) -> String {
-        switch mode {
-        case .translate: return "character.bubble"
-        case .respond: return "bubble.left.and.bubble.right"
-        case .transcribe: return "waveform"
         }
     }
 }

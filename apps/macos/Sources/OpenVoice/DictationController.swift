@@ -23,6 +23,16 @@ enum DictationMode: String, Codable {
         case .respond: return tr("Agent", "Agent")
         }
     }
+
+    /// Shared with HistoryView's row icons and the menu bar dropdown's
+    /// hotkey list, so the same mode always reads the same icon everywhere.
+    var iconName: String {
+        switch self {
+        case .transcribe: return "waveform"
+        case .translate: return "character.bubble"
+        case .respond: return "sparkles"
+        }
+    }
 }
 
 /// Owns the whole hands-free dictation loop for all three hotkeys: tap the
