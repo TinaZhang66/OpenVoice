@@ -7,23 +7,30 @@ struct MainWindowView: View {
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
-        // The product name lives in the window's own title bar (see
-        // Window("OpenVoice", id: "settings") in OpenVoiceApp.swift) rather
-        // than duplicated here in the content — cleaner than an extra line
-        // of text above the tabs saying the same thing the title bar
-        // already does.
-        TabView {
-            VocabularyView()
-                .tabItem { Label(tr("Vocabulary", "词库"), systemImage: "text.book.closed") }
+        // Window("OpenVoice", id: "settings")'s title doesn't actually show
+        // in the title bar here — a TabView as a Window scene's root content
+        // takes over that space with its own tab bar on macOS, leaving the
+        // title bar blank. So the product name has to live in the content
+        // instead, above the TabView so it's visible on every tab.
+        VStack(alignment: .leading, spacing: 0) {
+            Text("OpenVoice")
+                .font(.title2.bold())
+                .padding([.horizontal, .top], 20)
+                .padding(.bottom, 4)
 
-            HistoryView()
-                .tabItem { Label(tr("History", "历史"), systemImage: "clock.arrow.circlepath") }
+            TabView {
+                VocabularyView()
+                    .tabItem { Label(tr("Vocabulary", "词库"), systemImage: "text.book.closed") }
 
-            ModelsView()
-                .tabItem { Label(tr("Model", "模型"), systemImage: "cpu") }
+                HistoryView()
+                    .tabItem { Label(tr("History", "历史"), systemImage: "clock.arrow.circlepath") }
 
-            SettingsView()
-                .tabItem { Label(tr("Settings", "设置"), systemImage: "gearshape") }
+                ModelsView()
+                    .tabItem { Label(tr("Model", "模型"), systemImage: "cpu") }
+
+                SettingsView()
+                    .tabItem { Label(tr("Settings", "设置"), systemImage: "gearshape") }
+            }
         }
         .frame(minWidth: 480, minHeight: 400)
     }
