@@ -20,9 +20,12 @@ final class OverlayWindowController {
 
     private init() {}
 
-    func show(_ content: OverlayContent, autoHideAfter: TimeInterval? = nil) {
+    func show(_ content: OverlayContent, mode: DictationMode? = nil, autoHideAfter: TimeInterval? = nil) {
         hideTask?.cancel()
         state.content = content
+        if let mode {
+            state.mode = mode
+        }
 
         let window = window ?? makeWindow()
         self.window = window
@@ -42,6 +45,7 @@ final class OverlayWindowController {
     func hide() {
         hideTask?.cancel()
         window?.orderOut(nil)
+        state.mode = nil
     }
 
     private func makeWindow() -> NSWindow {

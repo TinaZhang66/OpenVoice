@@ -16,6 +16,11 @@ enum OverlayContent: Equatable {
 @MainActor
 final class OverlayState: ObservableObject {
     @Published var content: OverlayContent = .listening
+    /// Which hotkey's session is running — shown as a small label above
+    /// the content so it's clear at a glance whether this is Transcribe/
+    /// Translate/Respond. Set by OverlayWindowController.show(_:mode:),
+    /// cleared on hide().
+    @Published var mode: DictationMode?
 }
 
 struct OverlayContentView: View {
@@ -23,15 +28,22 @@ struct OverlayContentView: View {
     @ObservedObject private var settings = AppSettings.shared
 
     var body: some View {
-        content
-            .padding(16)
-            .frame(width: 340, height: 100, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(.regularMaterial)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .shadow(radius: 12)
+        VStack(alignment: .leading, spacing: 4) {
+            if let mode = state.mode {
+                Text(mode.label)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            content
+        }
+        .padding(16)
+        .frame(width: 340, height: 100, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.regularMaterial)
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(radius: 12)
     }
 
     @ViewBuilder

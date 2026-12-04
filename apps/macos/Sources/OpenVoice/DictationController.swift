@@ -8,6 +8,16 @@ enum DictationMode: String, Codable {
     case transcribe
     case translate
     case respond
+
+    /// Shown in the overlay (OverlayContentView) so it's clear at a glance
+    /// which hotkey's session is running.
+    var label: String {
+        switch self {
+        case .transcribe: return tr("Transcribe", "转写")
+        case .translate: return tr("Translate", "翻译")
+        case .respond: return tr("Respond", "问答")
+        }
+    }
 }
 
 /// Owns the whole hands-free dictation loop for all three hotkeys: tap the
@@ -106,7 +116,7 @@ final class DictationController: ObservableObject {
                 session?.sendAudio(data)
             }
             pcmStreamer = streamer
-            OverlayWindowController.shared.show(.listening)
+            OverlayWindowController.shared.show(.listening, mode: mode)
             scheduleNoSpeechTimeout(mode: mode)
         } catch {
             print("[OpenVoice] PCMStreamer.start() failed: \(error)")
@@ -129,7 +139,7 @@ final class DictationController: ObservableObject {
         pcmStreamer?.stop()
         pcmStreamer = nil
         status = .transcribing
-        OverlayWindowController.shared.show(.transcribing)
+        OverlayWindowController.shared.show(.transcribing, mode: mode)
         listenSession?.stop()
     }
 
@@ -161,7 +171,7 @@ final class DictationController: ObservableObject {
             // .liveText), so translate mode shows the source language live
             // and only swaps to the translation once `.final` lands.
             guard (mode == .transcribe || mode == .translate), handsFreeMode == mode else { break }
-            OverlayWindowController.shared.show(text.isEmpty ? .listening : .liveText(text))
+            OverlayWindowController.shared.show(text.isEmpty ? .listening : .liveText(text), mode: mode)
         case .speechStart:
             noSpeechTimer?.invalidate()
             noSpeechTimer = nil
@@ -177,12 +187,12 @@ final class DictationController: ObservableObject {
             let stillListening = handsFreeMode == mode
             let holdSeconds: TimeInterval = stillListening ? 2 : 3
             pendingResultFlash = true
-            OverlayWindowController.shared.show(.result(text: text, translatedText: translatedText, speakerLabel: speakerLabel), autoHideAfter: holdSeconds)
+            OverlayWindowController.shared.show(.result(text: text, translatedText: translatedText, speakerLabel: speakerLabel), mode: mode, autoHideAfter: holdSeconds)
             Task {
                 try? await Task.sleep(nanoseconds: UInt64(holdSeconds * 1_000_000_000))
                 pendingResultFlash = false
                 if stillListening, handsFreeMode == mode {
-                    OverlayWindowController.shared.show(.listening)
+                    OverlayWindowController.shared.show(.listening, mode: mode)
                 }
             }
         case .utteranceError(_, let message):
