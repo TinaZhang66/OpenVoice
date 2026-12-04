@@ -21,9 +21,9 @@ enum HostError: Error, LocalizedError {
 /// from PR3 (host/sessions/app.py), started with
 /// host/workers/start_local.sh. Unlike GatewayClient (which proxies to
 /// OpenAI), every model behind this one runs on this Mac; nothing leaves
-/// the device. Phase 1 wiring: only /v1/dictate (transcribe/translate),
-/// non-streaming — respond mode, MCP tools and speaker labels aren't
-/// wired up yet.
+/// the device. Non-streaming /v1/dictate (transcribe/translate) plus
+/// speaker enrolment live here; respond mode and MCP tool calling go
+/// through HostListenSession's /v1/listen instead.
 final class HostClient {
     struct TranscribeResult {
         let text: String
@@ -111,5 +111,68 @@ final class HostClient {
 
         append("--\(boundary)--\r\n")
         return body
+    }
+
+    // MARK: - Speaker enrolment (host/sessions/speakers.py)
+
+    struct EnrolledSpeaker: Decodable, Identifiable {
+        let id: String
+        let name: String
+    }
+
+    /// `audioFileURL` needs ~10s of the person's own speech, recorded with
+    /// their consent (consent=true is the only thing that flag means here —
+    /// there's no separate UI confirmation step on the host side).
+    func enrollSpeaker(name: String, audioFileURL: URL) async throws {
+        let url = baseURL.appendingPathComponent("v1/speakers")
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        let boundary = "OpenVoice-\(UUID().uuidString)"
+        request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+
+        let audioData = try Data(contentsOf: audioFileURL)
+        var body = Data()
+        func append(_ string: String) { body.append(string.data(using: .utf8)!) }
+        append("--\(boundary)\r\n")
+        append("Content-Disposition: form-data; name=\"audio\"; filename=\"enroll.wav\"\r\n")
+        append("Content-Type: audio/wav\r\n\r\n")
+        body.append(audioData)
+        append("\r\n")
+        for (field, value) in [("name", name), ("consent", "true")] {
+            append("--\(boundary)\r\n")
+            append("Content-Disposition: form-data; name=\"\(field)\"\r\n\r\n")
+            append(value)
+            append("\r\n")
+        }
+        append("--\(boundary)--\r\n")
+        request.httpBody = body
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else { throw HostError.invalidResponse }
+        guard httpResponse.statusCode == 200 else {
+            throw HostError.server(String(data: data, encoding: .utf8) ?? "HTTP \(httpResponse.statusCode)")
+        }
+    }
+
+    func listEnrolledSpeakers() async throws -> [EnrolledSpeaker] {
+        let url = baseURL.appendingPathComponent("v1/speakers")
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
+            throw HostError.invalidResponse
+        }
+        struct SpeakersResponse: Decodable { let speakers: [EnrolledSpeaker] }
+        return try JSONDecoder().decode(SpeakersResponse.self, from: data).speakers
+    }
+
+    func deleteEnrolledSpeaker(id: String) async throws {
+        guard let encoded = id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) else { return }
+        let url = baseURL.appendingPathComponent("v1/speakers").appendingPathComponent(encoded)
+        var request = URLRequest(url: url)
+        request.httpMethod = "DELETE"
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else { throw HostError.invalidResponse }
+        guard httpResponse.statusCode == 200 else {
+            throw HostError.server(String(data: data, encoding: .utf8) ?? "HTTP \(httpResponse.statusCode)")
+        }
     }
 }

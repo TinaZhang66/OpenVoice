@@ -8,13 +8,19 @@ struct TranscriptEntry: Identifiable, Codable {
     let mode: DictationMode
     let text: String
     let translatedText: String?
+    /// Who said it, from the local host's opt-in speaker labels — nil
+    /// unless AppSettings.enableSpeakerLabels is on (and that host
+    /// feature is itself available). Advisory only; never used to
+    /// authorize anything.
+    let speakerLabel: String?
 
-    init(mode: DictationMode, text: String, translatedText: String?) {
+    init(mode: DictationMode, text: String, translatedText: String?, speakerLabel: String? = nil) {
         self.id = UUID()
         self.date = Date()
         self.mode = mode
         self.text = text
         self.translatedText = translatedText
+        self.speakerLabel = speakerLabel
     }
 }
 
@@ -37,8 +43,8 @@ final class HistoryStore: ObservableObject {
         load()
     }
 
-    func add(mode: DictationMode, text: String, translatedText: String?) {
-        entries.insert(TranscriptEntry(mode: mode, text: text, translatedText: translatedText), at: 0)
+    func add(mode: DictationMode, text: String, translatedText: String?, speakerLabel: String? = nil) {
+        entries.insert(TranscriptEntry(mode: mode, text: text, translatedText: translatedText, speakerLabel: speakerLabel), at: 0)
         if entries.count > maxEntries {
             entries.removeLast(entries.count - maxEntries)
         }

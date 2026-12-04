@@ -3,7 +3,7 @@ import SwiftUI
 enum OverlayContent: Equatable {
     case listening
     case transcribing
-    case result(text: String, translatedText: String?)
+    case result(text: String, translatedText: String?, speakerLabel: String? = nil)
     case error(String)
 }
 
@@ -35,8 +35,13 @@ struct OverlayContentView: View {
             statusRow(icon: "mic.fill", text: tr("Listening…", "正在录音…"), tint: .accentColor)
         case .transcribing:
             statusRow(icon: "waveform", text: tr("Transcribing…", "正在识别…"), tint: .accentColor)
-        case .result(let text, let translatedText):
+        case .result(let text, let translatedText, let speakerLabel):
             VStack(alignment: .leading, spacing: 4) {
+                if let speakerLabel {
+                    Text(speakerLabel)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 Text(text)
                     .font(.body)
                     .lineLimit(2)

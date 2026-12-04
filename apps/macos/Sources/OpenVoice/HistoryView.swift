@@ -52,6 +52,9 @@ private struct HistoryRow: View {
                     Image(systemName: iconName(for: entry.mode))
                         .foregroundStyle(.secondary)
                     Text(entry.date, style: .date) + Text(" ") + Text(entry.date, style: .time)
+                    if let speakerLabel = entry.speakerLabel {
+                        Text("· \(speakerLabel)")
+                    }
                 }
                 .font(.caption2)
                 .foregroundStyle(.secondary)

@@ -15,8 +15,11 @@ final class HostListenSession {
         case speechEnd(utterance: Int)
         /// `text`/`translatedText` follow the same convention as
         /// HostClient.TranscribeResult: translatedText is non-nil only in
-        /// translate mode.
-        case final(utterance: Int, text: String, translatedText: String?)
+        /// translate mode. `speakerLabel` is set only when AppSettings
+        /// .enableSpeakerLabels is on and the host recognized or assigned
+        /// a speaker — the enrolled name, or "S1"/"S2"/... for an
+        /// unenrolled voice within this session.
+        case final(utterance: Int, text: String, translatedText: String?, speakerLabel: String?)
         case utteranceError(utterance: Int, message: String)
         case connectionError(String)
         case done
@@ -68,7 +71,7 @@ final class HostListenSession {
             "audio": ["encoding": "pcm_s16le", "sample_rate": 16000, "channels": 1],
             "options": options,
             "vad": ["model": "silero", "end_silence_ms": 900, "partials": true],
-            "speakers": false,
+            "speakers": AppSettings.shared.enableSpeakerLabels,
         ])
     }
 
@@ -130,7 +133,14 @@ final class HostListenSession {
             let result = obj["result"] as? [String: Any] ?? [:]
             let text = result["text"] as? String ?? ""
             let raw = result["raw"] as? String ?? text
-            onEvent(.final(utterance: utterance, text: usesAnswerSlot ? raw : text, translatedText: usesAnswerSlot ? text : nil))
+            let speaker = obj["speaker"] as? [String: Any]
+            let speakerLabel = (speaker?["name"] as? String) ?? (speaker?["id"] as? String)
+            onEvent(.final(
+                utterance: utterance,
+                text: usesAnswerSlot ? raw : text,
+                translatedText: usesAnswerSlot ? text : nil,
+                speakerLabel: speakerLabel
+            ))
         case "error":
             let message = (obj["error"] as? [String: Any])?["message"] as? String ?? "Unknown error."
             onEvent(.utteranceError(utterance: utterance, message: message))

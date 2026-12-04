@@ -204,15 +204,15 @@ final class DictationController: ObservableObject {
             if handsFreeMode == mode {
                 scheduleNoSpeechTimeout(mode: mode)
             }
-        case .final(_, let text, let translatedText):
+        case .final(_, let text, let translatedText, let speakerLabel):
             let textToPaste = (mode == .translate || mode == .respond) ? (translatedText ?? text) : text
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { break }
-            HistoryStore.shared.add(mode: mode, text: text, translatedText: translatedText)
+            HistoryStore.shared.add(mode: mode, text: text, translatedText: translatedText, speakerLabel: speakerLabel)
             injector.paste(textToPaste)
             let stillListening = handsFreeMode == mode
             let holdSeconds: TimeInterval = stillListening ? 2 : 3
             pendingResultFlash = true
-            OverlayWindowController.shared.show(.result(text: text, translatedText: translatedText), autoHideAfter: holdSeconds)
+            OverlayWindowController.shared.show(.result(text: text, translatedText: translatedText, speakerLabel: speakerLabel), autoHideAfter: holdSeconds)
             Task {
                 try? await Task.sleep(nanoseconds: UInt64(holdSeconds * 1_000_000_000))
                 pendingResultFlash = false

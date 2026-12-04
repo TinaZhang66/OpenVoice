@@ -45,6 +45,13 @@ final class AppSettings: ObservableObject {
         didSet { UserDefaults.standard.set(localHostBaseURL, forKey: Keys.localHostBaseURL) }
     }
 
+    /// Opt-in speaker labels on the host-listen path (host/sessions/speakers.py)
+    /// — off by default even when the host has the model loaded, since it's
+    /// a privacy-sensitive feature (voiceprints, even if local-only).
+    @Published var enableSpeakerLabels: Bool {
+        didSet { UserDefaults.standard.set(enableSpeakerLabels, forKey: Keys.enableSpeakerLabels) }
+    }
+
     /// Transcription and translation are two separate features, each with
     /// its own hotkey — holding one pastes the raw transcript, holding the
     /// other always translates it. No shared "translation on/off" toggle.
@@ -95,6 +102,7 @@ final class AppSettings: ObservableObject {
         static let gatewayBaseURL = "gatewayBaseURL"
         static let useLocalHost = "useLocalHost"
         static let localHostBaseURL = "localHostBaseURL"
+        static let enableSpeakerLabels = "enableSpeakerLabels"
         static let transcribeHotkeyOption = "transcribeHotkeyOption"
         static let translateHotkeyOption = "translateHotkeyOption"
         static let respondHotkeyOption = "respondHotkeyOption"
@@ -110,6 +118,7 @@ final class AppSettings: ObservableObject {
         gatewayBaseURL = defaults.string(forKey: Keys.gatewayBaseURL) ?? "http://127.0.0.1:8000"
         useLocalHost = defaults.bool(forKey: Keys.useLocalHost)
         localHostBaseURL = defaults.string(forKey: Keys.localHostBaseURL) ?? "http://127.0.0.1:8765"
+        enableSpeakerLabels = defaults.bool(forKey: Keys.enableSpeakerLabels)
         transcribeHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.transcribeHotkeyOption) ?? "") ?? .rightOption
         translateHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.translateHotkeyOption) ?? "") ?? .rightCommand
         respondHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.respondHotkeyOption) ?? "") ?? .rightControl
