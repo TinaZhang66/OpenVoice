@@ -30,11 +30,26 @@ struct VocabularyView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
+                // Plain Text rows + .onDelete used to be here, but that
+                // relies on swipe-to-delete (iOS-only) or a row-selection
+                // binding this List doesn't have — on macOS there was no
+                // way to actually trigger it. Explicit per-row button
+                // instead.
                 List {
                     ForEach(store.words, id: \.self) { word in
-                        Text(word)
+                        HStack {
+                            Text(word)
+                            Spacer()
+                            Button {
+                                store.remove(word)
+                            } label: {
+                                Image(systemName: "minus.circle")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .help(tr("Remove", "删除"))
+                        }
                     }
-                    .onDelete(perform: store.remove)
                 }
                 .listStyle(.inset)
             }
