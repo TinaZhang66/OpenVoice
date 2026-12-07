@@ -1,8 +1,8 @@
 # Model Workers
 
-状态：首期已实现（phase 1 implemented）· `host/workers/`
+Status: Listen milestone, arriving in the host PRs split from #3 (see [reference.md](../reference.md)). Code: `host/workers/`.
 
-Local model servers with OpenAI-compatible APIs. On a Mac they are vLLM with the [vllm-metal](https://github.com/vllm-project/vllm-metal) plugin (MLX); on a GPU server, vLLM. `host/workers/start_local.sh` starts them and the host.
+Local model servers with OpenAI-compatible APIs. On a Mac they are vLLM with the [vllm-metal](https://github.com/vllm-project/vllm-metal) plugin (MLX); on a GPU server, vLLM. `host/workers/start_local.sh` starts them.
 
 | Port | Model | Role | Memory (M1 Max) |
 |---|---|---|---:|
@@ -14,4 +14,4 @@ Local model servers with OpenAI-compatible APIs. On a Mac they are vLLM with the
 - **Setup:** `git clone https://github.com/vllm-project/vllm-metal && cd vllm-metal && ./install.sh` (macOS 15+, Apple silicon). The script expects it under `$OPENVOICE_WORK` (default `~/openvoice-work`); override with `VLLM=<venv>/bin`.
 - **ASR memory cap:** `mlx_cache_profile/sitecustomize.py` limits MLX's reusable-buffer cache to 128 MiB in the ASR processes only. Peak memory fell from 12 GB to 5.9 GB, with identical transcripts on 320 clips.
 - **Fast ASR:** the community `mlx-community/Qwen3-ASR-1.7B-4bit` build does not load on vllm-metal (its audio-encoder weights are in a different layout). `quantize_asr.py` quantizes only the decoder of the official checkpoint and keeps the layout the server expects; the start script runs it once.
-- **Memory matters more than any single optimisation:** with other large models loaded, requests after idle took 6–10 s while macOS paged weights back in. Phase 1 alone peaks near 11 GB.
+- **Memory matters more than any single optimisation:** with other large models loaded, requests after idle took 6–10 s while macOS paged weights back in. The Listen setup alone peaks near 11 GB.

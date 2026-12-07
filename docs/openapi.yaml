@@ -1,20 +1,20 @@
 openapi: 3.1.0
 info:
-  title: OpenVoice gateway
+  title: OpenVoice host API
   version: 0.1.0
   description: >
-    HTTP part of the OpenVoice gateway contract v0. Prose, principles and the
-    WebSocket stream (/v1/dictate/stream) are in contract.md.
+    HTTP part of the OpenVoice host API, contract 0.6. Principles, auth and the
+    streaming WebSocket routes are in reference.md.
 servers:
   - url: http://127.0.0.1:8765
-    description: Local gateway on the same Mac
+    description: Local host on the same Mac
 security:
   - bearer: []
   - {}
 paths:
   /v1/health:
     get:
-      summary: Gateway and backend status
+      summary: Host and backend status
       responses:
         "200":
           description: Status
@@ -23,7 +23,7 @@ paths:
               schema: { $ref: "#/components/schemas/Health" }
   /v1/capabilities:
     get:
-      summary: What this gateway supports
+      summary: What this host supports
       responses:
         "200":
           description: Capabilities

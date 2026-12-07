@@ -1,6 +1,6 @@
 # Translation
 
-状态：首期已实现（phase 1 implemented）
+Status: Listen milestone, arriving in the host PRs split from #3 (see [reference.md](../reference.md)).
 
 - **Spoken:** `mode: "translate"` with `output_language` (35 languages; see `GET /v1/capabilities`). The **raw** transcript is translated, because cleaning it with the LLM first risked answering or changing the language. Only hesitations (um, uh, ah, er, hmm, 呃, 嗯) are dropped first, by a fixed rule with no model and no added time. A spoken self-correction ("2 p.m. No, 3 p.m.", "不对，三点") is the exception: a correction word anywhere, with or without punctuation ("no", "sorry", "I mean", "actually", "wait", "make it", "rather", "不对", "不是", "哦不", "说错"…), sends the sentence through the clean-up model and its guard first (~0.2–0.3 s more), so only the corrected version is translated. `"clean_up": false` turns both off. `raw` keeps what was said. About 0.2 s after recognition with Qwen3-4B.
 - **Typed or selected text:** `POST /v1/translate`.

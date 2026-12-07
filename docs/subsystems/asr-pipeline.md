@@ -1,6 +1,6 @@
 # ASR Pipeline
 
-状态：首期已实现（phase 1 implemented）
+Status: Listen milestone, arriving in the host PRs split from #3 (see [reference.md](../reference.md)).
 
 Recognize → clean up → insert, a cascaded ASR → LLM pipeline, with the clean-up stage kept off the critical path whenever possible. Measured on an M1 Max (32 GB), warm, through the host:
 

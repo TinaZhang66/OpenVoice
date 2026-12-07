@@ -1,6 +1,6 @@
 # Voice Sessions
 
-状态：首期已实现（phase 1 implemented）· `host/sessions/`
+Status: Listen milestone, arriving in the host PRs split from #3 (see [reference.md](../reference.md)). Code: `host/sessions/`.
 
 One request = one voice session: capture (on the client) → recognize → clean up, translate or respond → return. Sessions are stateless on the host: a respond-mode conversation is carried by the client as `history`. API: [../reference.md](../reference.md).
 

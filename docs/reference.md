@@ -4,6 +4,17 @@ This is the only interface between OpenVoice clients (desktop input method, phon
 
 Machine-readable form of the HTTP part: [`openapi.yaml`](openapi.yaml). The WebSocket part is specified below only.
 
+**Status:** this is the API of the host in #3, which is being merged in small PRs (#46). Until they land, `main` has no host code. Each part arrives with:
+
+| Part | Arrives with |
+|---|---|
+| Auth, errors, `GET /v1/health`, `GET /v1/capabilities`, `POST /v1/dictate` (`transcribe`), `/v1/listen` (`transcribe`) | the host core PR |
+| `polish` and `translate` modes, `clean_up`, `POST /v1/translate` | the translation and spoken clean-up PR |
+| `respond` mode, `POST /v1/respond`, `?stream=1`, follow-ups, built-in tools | the voice answers PR |
+| `POST /v1/confirm`, `confirm` events, MCP tools | the MCP confirmations PR |
+| `/v1/speakers`, speaker fields in `/v1/listen` | the speaker labels PR (Meetings, behind Labs) |
+| `/v1/dictate/stream` | to be decided in #47 (one streaming route) |
+
 ## Principles
 
 1. **Never lose what the user said.** If polishing fails, the host still returns the raw transcript (`text = raw`, plus a warning). If recognition fails, it returns an error, and the app keeps the audio for retry.
@@ -225,7 +236,7 @@ Enrolment lets CAM++ labels show a person's name (Nemotron labels don't use it).
 **Privacy.** A voiceprint is biometric data.
 - It stays on the host's computer, in `OPENVOICE_SPEAKERS` (default `~/.openvoice/speakers.json`). The folder is 0700 and the file 0600; it is never sent anywhere.
 - Deleting an enrolment, or the file, removes it for new sessions. A running session keeps its copy until it ends.
-- Enrol only people who agree, and treat labels as advisory: two people can sound alike (in T20 tests, 3 of 208 other speakers' turns got the enrolled name).
+- Enrol only people who agree, and treat labels as advisory: two people can sound alike (in tests, 3 of 208 other speakers' turns got the enrolled name).
 
 ## WebSocket: `GET /v1/dictate/stream`
 
@@ -257,7 +268,7 @@ Rules:
 - **Streaming partials:** either repeated recognition of the growing buffer, or the backend's realtime endpoint where it exists. This is an internal choice behind the same WebSocket.
 - **Local Mac:** the same host runs against vllm-metal on `127.0.0.1`.
 
-## Out of scope for phase 1 (reserved)
+## Out of scope for the Listen milestone (reserved)
 
 - Speech output (TTS) and full-duplex conversation: later phases (`docs/subsystems/tts-director.md`, `full-duplex.md`).
 
