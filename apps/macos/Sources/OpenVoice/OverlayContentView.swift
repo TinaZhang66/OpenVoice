@@ -29,6 +29,13 @@ struct OverlayContentView: View {
     /// NSHostingView.fittingSize and resize the window to fit — long
     /// Agent answers no longer get cut off at a fixed window height.
     static let width: CGFloat = 400
+    /// Transparent space around the card, inside the window, so the card's
+    /// soft shadow is drawn whole. The window has no system shadow: that one
+    /// follows the window's rectangle and showed a hard edge past the
+    /// card's rounded corners, as did this shadow when the window was
+    /// exactly the card's size and cut it off.
+    static let shadowMargin: CGFloat = 24
+    static let windowWidth: CGFloat = width + 2 * shadowMargin
 
     @ObservedObject var state: OverlayState
     @ObservedObject private var settings = AppSettings.shared
@@ -58,6 +65,7 @@ struct OverlayContentView: View {
         )
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .shadow(radius: 12)
+        .padding(Self.shadowMargin)
     }
 
     @ViewBuilder

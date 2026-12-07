@@ -73,7 +73,9 @@ final class OverlayWindowController {
         )
         window.isOpaque = false
         window.backgroundColor = .clear
-        window.hasShadow = true
+        // The card draws its own rounded shadow (OverlayContentView.shadowMargin);
+        // the system one would trace this window's rectangle instead.
+        window.hasShadow = false
         window.level = .floating
         window.ignoresMouseEvents = true
         window.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary]
@@ -82,7 +84,7 @@ final class OverlayWindowController {
         // something on screen before resizeToFitContent's deferred
         // measurement lands a tick later — avoids a one-frame flash at the
         // zero-sized default contentRect.
-        apply(size: NSSize(width: OverlayContentView.width, height: Self.minHeight), to: window)
+        apply(size: NSSize(width: OverlayContentView.windowWidth, height: Self.minHeight + 2 * OverlayContentView.shadowMargin), to: window)
         return window
     }
 
@@ -95,8 +97,11 @@ final class OverlayWindowController {
         guard let window, let hostingView else { return }
         hostingView.layoutSubtreeIfNeeded()
         let fittingHeight = hostingView.fittingSize.height
-        let height = min(max(fittingHeight, Self.minHeight), Self.maxHeight)
-        apply(size: NSSize(width: OverlayContentView.width, height: height), to: window)
+        // fittingSize includes the transparent shadow margin on both sides;
+        // the clamp is meant for the visible card, so add the margin back.
+        let margin = 2 * OverlayContentView.shadowMargin
+        let height = min(max(fittingHeight, Self.minHeight + margin), Self.maxHeight + margin)
+        apply(size: NSSize(width: OverlayContentView.windowWidth, height: height), to: window)
     }
 
     private func apply(size: NSSize, to window: NSWindow) {
@@ -105,7 +110,7 @@ final class OverlayWindowController {
         let screenFrame = screen.visibleFrame
         let origin = NSPoint(
             x: screenFrame.midX - size.width / 2,
-            y: screenFrame.minY + 90
+            y: screenFrame.minY + 90 - OverlayContentView.shadowMargin  // the card itself stays 90 pt up
         )
         window.setFrameOrigin(origin)
     }
