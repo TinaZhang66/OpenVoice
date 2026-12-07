@@ -18,15 +18,35 @@ up() { curl -s -m 2 -o /dev/null -w '%{http_code}' "$1" | grep -q 200; }
 start() { nohup "$@" < /dev/null & }
 CACHE="OPENVOICE_MLX_CACHE_MIB=128 PYTHONPATH=$ROOT/host/workers/mlx_cache_profile"  # halves ASR memory (T13)
 
-up 127.0.0.1:8100/v1/models || start env $CACHE "$VLLM/vllm" serve Qwen/Qwen3-ASR-1.7B --host 127.0.0.1 --port 8100 > "$LOGS/asr.log" 2>&1
-Q4=$W/models/qwen3-asr-1.7b-q4
-[ -f "$Q4/model.safetensors" ] || "$VLLM/python" "$ROOT/host/workers/quantize_asr.py" \
-  "$(ls -d "$HOME"/.cache/huggingface/hub/models--Qwen--Qwen3-ASR-1.7B/snapshots/*/ | head -1)" "$Q4" 4 > "$LOGS/quantize.log" 2>&1
-up 127.0.0.1:8103/v1/models || start env $CACHE "$VLLM/vllm" serve "$Q4" --served-model-name Qwen3-ASR-1.7B-4bit \
-  --host 127.0.0.1 --port 8103 > "$LOGS/asr-fast.log" 2>&1
+ASR_PID=""
+up 127.0.0.1:8100/v1/models || { start env $CACHE "$VLLM/vllm" serve Qwen/Qwen3-ASR-1.7B --host 127.0.0.1 --port 8100 \
+  > "$LOGS/asr.log" 2>&1; ASR_PID=$!; }
 up 127.0.0.1:8101/v1/models || start "$VLLM/vllm" serve mlx-community/Qwen3-4B-Instruct-2507-4bit --host 127.0.0.1 --port 8101 \
   --max-model-len 4096 --max-num-seqs 1 --kv-cache-memory-bytes 1073741824 --enable-auto-tool-choice --tool-call-parser hermes \
   > "$LOGS/llm.log" 2>&1
+
+# The fast model is quantised from the accurate model's checkpoint, which the 8100 server downloads on its first
+# start. Wait until 8100 answers (the download is then complete) before quantising, or the snapshot is not there yet.
+Q4=$W/models/qwen3-asr-1.7b-q4
+if [ ! -f "$Q4/model.safetensors" ]; then
+  echo "Waiting for Qwen3-ASR-1.7B (the first start downloads it: several minutes)..."
+  until up 127.0.0.1:8100/v1/models; do
+    if [ -n "$ASR_PID" ] && ! kill -0 "$ASR_PID" 2>/dev/null; then echo "The ASR server exited; see $LOGS/asr.log" >&2; break; fi
+    sleep 3
+  done
+  SRC=$(ls -d "$HOME"/.cache/huggingface/hub/models--Qwen--Qwen3-ASR-1.7B/snapshots/*/ 2>/dev/null | head -1)
+  if [ -n "$SRC" ]; then
+    echo "Quantising the fast ASR model (once)..."
+    mkdir -p "$W/models"; rm -rf "$Q4"  # quantize_asr.py refuses an existing folder, e.g. one left by an interrupted run
+    "$VLLM/python" "$ROOT/host/workers/quantize_asr.py" "$SRC" "$Q4" 4 > "$LOGS/quantize.log" 2>&1 \
+      || echo "Quantising failed; see $LOGS/quantize.log" >&2
+  else
+    echo "Qwen3-ASR-1.7B is not in the Hugging Face cache; the fast ASR model is skipped" >&2
+  fi
+fi
+FAST=0; [ -f "$Q4/model.safetensors" ] && FAST=1
+[ "$FAST" = 0 ] || up 127.0.0.1:8103/v1/models || start env $CACHE "$VLLM/vllm" serve "$Q4" \
+  --served-model-name Qwen3-ASR-1.7B-4bit --host 127.0.0.1 --port 8103 > "$LOGS/asr-fast.log" 2>&1
 MT_ENV=""
 if [ "$MT_MODEL" != none ]; then
   up 127.0.0.1:8102/v1/models || start "$VLLM/vllm" serve "$MT_MODEL" --host 127.0.0.1 --port 8102 \
@@ -36,7 +56,7 @@ fi
 
 echo "Loading models (first start takes 1-3 min)..."
 for i in $(seq 1 100); do
-  up 127.0.0.1:8100/v1/models && up 127.0.0.1:8103/v1/models && up 127.0.0.1:8101/v1/models \
+  up 127.0.0.1:8100/v1/models && { [ "$FAST" = 0 ] || up 127.0.0.1:8103/v1/models; } && up 127.0.0.1:8101/v1/models \
     && { [ "$MT_MODEL" = none ] || up 127.0.0.1:8102/v1/models; } && break
   sleep 3
 done
