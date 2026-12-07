@@ -35,16 +35,18 @@ extension DictationController {
                 }
             }
         case .final(_, let text, let translatedText, let speakerLabel):
-            let textToPaste = (mode == .translate || mode == .respond) ? (translatedText ?? text) : text
             guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { break }
             HistoryStore.shared.add(mode: mode, text: text, translatedText: translatedText, speakerLabel: speakerLabel)
-            injector.paste(textToPaste)
             if mode == .respond {
-                // Appended to the persistent Agent chat window instead of
-                // the transient overlay — see AgentChatWindowController.
+                // Shown in the persistent Agent chat window instead of
+                // pasted at the cursor — see AgentChatWindowController.
+                // An answer landing uninvited in whatever text field has
+                // focus is surprising in a way a transcript/translation
+                // isn't, so Agent is read-only at the cursor.
                 AgentChatWindowController.shared.addTurn(question: text, answer: translatedText ?? text, speakerLabel: speakerLabel)
                 break
             }
+            injector.paste(mode == .translate ? (translatedText ?? text) : text)
             let stillListening = handsFreeMode == mode
             let holdSeconds: TimeInterval = stillListening ? 2 : 3
             pendingResultFlash = true
@@ -70,6 +72,8 @@ extension DictationController {
             handsFreeMode = nil
             status = .error(message)
             if mode == .respond {
+                // The chat window itself stays open (it's persistent, not
+                // transient) — just stop the "Listening…"/"Thinking…" rows.
                 AgentChatWindowController.shared.sessionDidEnd()
             } else {
                 OverlayWindowController.shared.hide()
