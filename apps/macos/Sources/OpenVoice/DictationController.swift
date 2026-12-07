@@ -15,6 +15,11 @@ final class DictationController: ObservableObject {
     private var transcribeHotkey: HotkeyManager?
     private var translateHotkey: HotkeyManager?
     private var respondHotkey: HotkeyManager?
+    /// A second way to stop whichever hands-free session is running,
+    /// alongside tapping the same hotkey again — same effect either way
+    /// (stopHostListening). Always active, not configurable, since Esc
+    /// doing nothing while nothing's listening is harmless.
+    private var escapeMonitor: EscapeKeyMonitor?
 
     /// Which mode's hands-free session is running, across however many
     /// utterances it ends up containing — nil when nothing is listening.
@@ -34,6 +39,10 @@ final class DictationController: ObservableObject {
 
     init() {
         rebuildHotkeyManagers()
+        escapeMonitor = EscapeKeyMonitor { [weak self] in
+            guard let self, let mode = self.handsFreeMode else { return }
+            self.stopHostListening(mode: mode)
+        }
         // Any hotkey can change any time the Settings window is open;
         // rebuild all three managers so a new key takes effect without an
         // app restart.
