@@ -113,9 +113,9 @@ final class AppSettings: ObservableObject {
         appLanguage = AppLanguage(rawValue: defaults.string(forKey: Keys.appLanguage) ?? "") ?? .english
         hostBaseURL = defaults.string(forKey: Keys.hostBaseURL) ?? "http://127.0.0.1:8765"
         enableSpeakerLabels = defaults.bool(forKey: Keys.enableSpeakerLabels)
-        transcribeHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.transcribeHotkeyOption) ?? "") ?? .rightOption
-        translateHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.translateHotkeyOption) ?? "") ?? .rightCommand
-        respondHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.respondHotkeyOption) ?? "") ?? .rightControl
+        transcribeHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.transcribeHotkeyOption) ?? "") ?? .leftOption
+        translateHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.translateHotkeyOption) ?? "") ?? .leftCommand
+        respondHotkeyOption = HotkeyOption(rawValue: defaults.string(forKey: Keys.respondHotkeyOption) ?? "") ?? .leftControl
         targetLanguage = defaults.string(forKey: Keys.targetLanguage) ?? "English"
         hasCompletedOnboarding = defaults.bool(forKey: Keys.hasCompletedOnboarding)
         speedPreference = defaults.string(forKey: Keys.speedPreference) ?? "accurate"
