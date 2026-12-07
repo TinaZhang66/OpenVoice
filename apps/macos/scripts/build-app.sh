@@ -55,9 +55,21 @@ cp "$BIN_PATH" "$APP_BUNDLE/Contents/MacOS/$APP_NAME"
 # was. BrandIcon.swift checks Contents/Resources directly first now, with
 # Bundle.module as a fallback for plain `swift build`/`swift run` (where
 # there's no Contents/Resources at all, just the generated bundle).
+#
+# The two SwiftPM build systems lay the resource bundle out differently:
+# the native one puts the files at its top level, the default swiftbuild
+# one (Swift 6.4+) makes a standard bundle with them in Contents/Resources.
+# Copy the files themselves either way; nesting the bundle's own Contents
+# inside the app hides them, and Bundle.module then traps at launch.
 RESOURCE_BUNDLE="$(dirname "$BIN_PATH")/${APP_NAME}_${APP_NAME}.bundle"
-if [ -d "$RESOURCE_BUNDLE" ]; then
+if [ -d "$RESOURCE_BUNDLE/Contents/Resources" ]; then
+    cp -R "$RESOURCE_BUNDLE/Contents/Resources"/* "$APP_BUNDLE/Contents/Resources/"
+elif [ -d "$RESOURCE_BUNDLE" ]; then
     cp -R "$RESOURCE_BUNDLE"/* "$APP_BUNDLE/Contents/Resources/"
+fi
+if [ ! -f "$APP_BUNDLE/Contents/Resources/openvoice-mark.svg" ]; then
+    echo "error: openvoice-mark.svg is missing from $APP_BUNDLE/Contents/Resources; the app would crash at launch" >&2
+    exit 1
 fi
 
 cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
