@@ -30,6 +30,41 @@ Local First：语音偏好与知识库存在本地，不上传云端；
 - **推理**：默认在本地用 vLLM-Omni 推理。云端模型可选，每个阶段需单独授权。
 - **设备边界**：个人数据留在本机。只有选中的音频或文字、且只在你授权的阶段才会出端。
 
+## 快速开始
+
+需要 Apple Silicon 芯片的 Mac、macOS 15 或更新版本、Python 3.10 或更新版本，以及约 11 GB 空闲内存。所有模型都在本机运行，首次启动时会自动下载（约 10 GB）。
+
+```bash
+# 1. 模型服务：vllm-metal，默认放在 ~/openvoice-work（可用 OPENVOICE_WORK 或 VLLM 指定）
+git clone https://github.com/vllm-project/vllm-metal ~/openvoice-work/vllm-metal
+(cd ~/openvoice-work/vllm-metal && ./install.sh)
+
+# 2. Host 依赖。macOS 自带的 python3 是 3.9，版本太旧；没有更新的 Python 时，可用第 1 步装好的 uv：
+#    uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r host/requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r host/requirements.txt
+
+# 3. 启动本地模型和 host（首次启动会下载模型；之后每次需 1–3 分钟）
+host/workers/start_local.sh
+```
+
+然后打开 `http://127.0.0.1:8765/demo` 并允许使用麦克风。`ffmpeg` 为可选依赖：host 只在接收 MP3、M4A 等压缩音频上传时需要它，未安装时有两个 host 测试会失败。
+
+要在任意应用里语音输入，编译并打开菜单栏应用。需要从 App Store 安装完整的 Xcode，仅有命令行工具不够；安装后执行一次 `sudo xcode-select -s /Applications/Xcode.app`。
+
+```bash
+# 4. macOS 应用，连接 127.0.0.1:8765 上的 host
+cd apps/macos && ./scripts/build-app.sh && open .build/OpenVoice.app
+```
+
+按提示在“系统设置 → 隐私与安全性”中授予麦克风、输入监控和辅助功能权限，然后按“转写”快捷键开始说话。
+
+停止 host 和模型：`pkill -f "vllm serve"; pkill -f "python -m host.sessions"`。
+
+- 模型、端口与内存：`docs/subsystems/model-workers.md`
+- Host 选项、测试与可选的说话人标注：`host/README.md`
+- macOS 菜单栏应用及其权限：`apps/macos/README.md`
+- 演示流程：`docs/demo.md`
+
 ## 发布计划
 
 OpenVoice 持续发布：`main` 上每个通过 CI 的提交都会成为一个版本，应用会自动更新。版本号只是构建编号（`0.1.N`），不代表功能：功能做完时，当时最新的版本就带上它。
@@ -136,4 +171,4 @@ OpenVoice 持续发布：`main` 上每个通过 CI 的提交都会成为一个�
 
 ## 状态
 
-空骨架。文档目录结构参考 yetone/magpie。
+早期阶段。“听”里程碑已可在 macOS 上运行：host 及其演示页，以及菜单栏应用。文档目录结构参考 yetone/magpie。

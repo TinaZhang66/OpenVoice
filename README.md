@@ -42,6 +42,48 @@ Cloud models are opt-in, per stage, chosen by the user.
 - **Device boundary.** Personal data stays on the device. Only the
   selected audio or text leaves it, and only for stages you authorize.
 
+## Quick Start
+
+Needs a Mac with Apple Silicon, macOS 15 or later, Python 3.10 or later,
+and about 11 GB of free memory. Every model runs on the Mac; the first
+start downloads them (about 10 GB).
+
+```bash
+# 1. Model server: vllm-metal, under ~/openvoice-work (override with OPENVOICE_WORK or VLLM)
+git clone https://github.com/vllm-project/vllm-metal ~/openvoice-work/vllm-metal
+(cd ~/openvoice-work/vllm-metal && ./install.sh)
+
+# 2. Host dependencies. macOS's own python3 is 3.9, too old; without a newer one, use the uv
+#    that step 1 installed: uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r host/requirements.txt
+python3 -m venv .venv && .venv/bin/pip install -r host/requirements.txt
+
+# 3. Start the local models and the host (the first start downloads the models; later starts take 1-3 min)
+host/workers/start_local.sh
+```
+
+Then open `http://127.0.0.1:8765/demo` and allow the microphone.
+`ffmpeg` is optional: the host needs it only to accept compressed audio
+uploads such as MP3 or M4A, and two host tests fail without it.
+
+To dictate into any app, build and open the menu-bar app. This needs
+Xcode from the App Store, not just the Command Line Tools; after
+installing it, run `sudo xcode-select -s /Applications/Xcode.app` once.
+
+```bash
+# 4. The macOS app, which talks to the host on 127.0.0.1:8765
+cd apps/macos && ./scripts/build-app.sh && open .build/OpenVoice.app
+```
+
+Grant Microphone, Input Monitoring and Accessibility in System Settings →
+Privacy & Security when asked, then tap the Transcribe hotkey and speak.
+
+To stop the host and models: `pkill -f "vllm serve"; pkill -f "python -m host.sessions"`.
+
+- Models, ports and memory: `docs/subsystems/model-workers.md`
+- Host options, tests and optional speaker labels: `host/README.md`
+- The macOS menu-bar app and its permissions: `apps/macos/README.md`
+- A guided demo: `docs/demo.md`
+
 ## Release Plan
 
 OpenVoice releases continuously. Every commit on `main` that passes CI
@@ -202,4 +244,5 @@ what you mean.
 
 ## Status
 
-Empty skeleton. Docs layout follows yetone/magpie.
+Early. The Listen milestone runs on macOS: the host with its demo page,
+and the menu-bar app. Docs layout follows yetone/magpie.
