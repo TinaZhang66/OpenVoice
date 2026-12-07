@@ -11,6 +11,25 @@ cd "$(dirname "$0")/.."
 APP_NAME="OpenVoice"
 CONFIG="${1:-debug}"
 
+# From the macOS 27 SDK on, SwiftUI's @State is a macro, and its compiler
+# plugin (SwiftUIMacros) ships with Xcode but not with the Command Line
+# Tools. Building with only the Command Line Tools then fails with one
+# "plugin for module 'SwiftUIMacros' not found" error per @State, so stop
+# early with the fix instead.
+DEV_DIR="$(xcode-select -p 2>/dev/null || true)"
+SDK_MAJOR="$(xcrun --sdk macosx --show-sdk-version 2>/dev/null | cut -d. -f1)"
+if [[ "$DEV_DIR" == *CommandLineTools* ]] && [ "${SDK_MAJOR:-0}" -ge 27 ] \
+    && ! ls "$DEV_DIR"/usr/lib/swift/host/plugins/*SwiftUIMacros* >/dev/null 2>&1; then
+    echo "error: building OpenVoice needs Xcode; only the Command Line Tools are selected ($DEV_DIR)." >&2
+    if [ -d /Applications/Xcode.app ]; then
+        echo "Xcode is installed. Select it, then run this script again:" >&2
+    else
+        echo "Install Xcode from the App Store, open it once, then run:" >&2
+    fi
+    echo "  sudo xcode-select -s /Applications/Xcode.app" >&2
+    exit 1
+fi
+
 echo "==> swift build -c $CONFIG"
 swift build -c "$CONFIG"
 

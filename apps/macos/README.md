@@ -23,8 +23,17 @@ sentence starts and ends; nothing runs on the client beyond capturing and
 streaming the microphone (`PCMStreamer.swift`). Every model the host
 talks to runs on this Mac; nothing leaves the device.
 
-No Xcode required — builds with the Swift Package Manager (just Xcode
-Command Line Tools: `xcode-select --install`).
+Builds with the Swift Package Manager, but needs Xcode itself, not just
+the Command Line Tools: from the macOS 27 SDK on, SwiftUI's `@State` is a
+macro whose compiler plugin ships only with Xcode. Install Xcode from the
+App Store, open it once, then select it:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app
+```
+
+`build-app.sh` stops with this hint when only the Command Line Tools are
+selected.
 
 ## What's here
 
