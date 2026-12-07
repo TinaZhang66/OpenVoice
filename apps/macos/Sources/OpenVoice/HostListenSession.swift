@@ -78,7 +78,7 @@ final class HostListenSession: NSObject, URLSessionWebSocketDelegate {
             "type": "start",
             "audio": ["encoding": "pcm_s16le", "sample_rate": 16000, "channels": 1],
             "options": options,
-            "vad": ["model": "silero", "end_silence_ms": 900, "partials": true],
+            "vad": ["model": "silero", "end_silence_ms": AppSettings.shared.endSilenceMs, "partials": true],
             "speakers": AppSettings.shared.enableSpeakerLabels,
         ]
         super.init()
