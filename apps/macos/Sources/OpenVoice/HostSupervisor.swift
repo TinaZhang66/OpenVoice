@@ -44,6 +44,8 @@ final class HostSupervisor: ObservableObject {
         case external
         /// Its model isn't on this Mac yet.
         case notDownloaded
+        /// The fast speech model is being installed (installFastModel).
+        case installing
         case failed(String)
     }
 
@@ -52,7 +54,7 @@ final class HostSupervisor: ObservableObject {
     var state: State { states[.host] ?? .off }
 
     nonisolated static let logDirectory = FileManager.default.homeDirectoryForCurrentUser.appending(path: "Library/Logs/OpenVoice")
-    /// The models the app makes itself (the fast speech model).
+    /// The models the app builds itself (the fast speech model).
     nonisolated static let modelDirectory = FileManager.default.homeDirectoryForCurrentUser
         .appending(path: "Library/Application Support/OpenVoice/models")
 
@@ -73,6 +75,7 @@ final class HostSupervisor: ObservableObject {
     }
 
     private var processes: [Service: Process] = [:]
+    private var installer: Process?
     private var exits: [Service: [Date]] = [:]
 
     private init() {
@@ -133,13 +136,12 @@ final class HostSupervisor: ObservableObject {
             paths.append(host.appending(path: "src/host/workers/mlx_cache_profile").path)
             environment["OPENVOICE_MLX_CACHE_MIB"] = "128"
             if service == .asr {
-                model = "Qwen/Qwen3-ASR-1.7B"
+                model = Self.speechModel
                 guard Self.isDownloaded(model) else { return .notDownloaded }
             } else {
-                let fast = Self.modelDirectory.appending(path: "qwen3-asr-1.7b-q4")
-                guard FileManager.default.fileExists(atPath: fast.appending(path: "model.safetensors").path)
+                guard FileManager.default.fileExists(atPath: Self.fastModel.appending(path: "model.safetensors").path)
                 else { return .notDownloaded }
-                model = fast.path
+                model = Self.fastModel.path
                 extra = ["--served-model-name", "Qwen3-ASR-1.7B-4bit"]
             }
         case .llm:
@@ -215,6 +217,56 @@ final class HostSupervisor: ObservableObject {
         }
     }
 
+    /// Whether the fast speech model can be installed here: the bundled runtime
+    /// and the speech model are, it isn't, and no server answers for it.
+    var canInstallFastModel: Bool {
+        switch states[.asrFast] {
+        case .notDownloaded, .failed:
+            installer == nil && Self.bundledRuntime != nil && Self.isDownloaded(Self.speechModel)
+                && !FileManager.default.fileExists(atPath: Self.fastModel.appending(path: "model.safetensors").path)
+        default:
+            false
+        }
+    }
+
+    /// Installs the fast speech model, built from the speech model as start_local.sh
+    /// does (host/workers/quantize_asr.py: its decoder in 4 bits, about a
+    /// minute, 2.1 GB), then starts its server.
+    func installFastModel() {
+        guard canInstallFastModel, installer == nil, let host = Self.bundledHost, let runtime = Self.bundledRuntime,
+              let source = Self.snapshot(Self.speechModel) else { return }
+        let process = Process()
+        process.executableURL = host.appending(path: "python/bin/python3")
+        process.arguments = ["-s", host.appending(path: "src/host/workers/quantize_asr.py").path,
+                             source.path, Self.fastModel.path, "4"]
+        var environment = ProcessInfo.processInfo.environment
+        environment["PYTHONPATH"] = runtime.path
+        environment["PYTHONDONTWRITEBYTECODE"] = "1"
+        process.environment = environment
+        let log = Self.openLog(Service.asrFast.logURL)
+        process.standardOutput = log
+        process.standardError = log
+        process.terminationHandler = { done in
+            Task { @MainActor in
+                let supervisor = HostSupervisor.shared
+                supervisor.installer = nil
+                if done.terminationStatus == 0 {
+                    await supervisor.start(.asrFast)
+                } else {
+                    supervisor.states[.asrFast] = .failed(tr("Couldn't install it; see the log.", "安装失败，请查看日志。"))
+                }
+            }
+        }
+        do {
+            try process.run()
+        } catch {
+            states[.asrFast] = .failed(error.localizedDescription)
+            return
+        }
+        installer = process
+        states[.asrFast] = .installing
+    }
+
     /// Whether something answers on the service's port: the host's health
     /// route, or a model server's model list.
     private static func answers(_ service: Service) async -> Bool {
@@ -224,12 +276,19 @@ final class HostSupervisor: ObservableObject {
         return (try? await URLSession.shared.data(for: request).1 as? HTTPURLResponse)?.statusCode == 200
     }
 
+    private static let speechModel = "Qwen/Qwen3-ASR-1.7B"
+    private static let fastModel = modelDirectory.appending(path: "qwen3-asr-1.7b-q4")
+
     /// Whether a Hugging Face model is in the local cache, where
     /// start_local.sh's servers put it too.
-    private static func isDownloaded(_ model: String) -> Bool {
-        let cache = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/huggingface/hub")
-        let snapshots = cache.appending(path: "models--" + model.replacingOccurrences(of: "/", with: "--") + "/snapshots")
-        return !((try? FileManager.default.contentsOfDirectory(atPath: snapshots.path)) ?? []).isEmpty
+    private static func isDownloaded(_ model: String) -> Bool { snapshot(model) != nil }
+
+    /// The model's files in the Hugging Face cache, if it is there.
+    private static func snapshot(_ model: String) -> URL? {
+        let snapshots = FileManager.default.homeDirectoryForCurrentUser.appending(path: ".cache/huggingface/hub")
+            .appending(path: "models--" + model.replacingOccurrences(of: "/", with: "--") + "/snapshots")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: snapshots.path)) ?? []
+        return names.first(where: { !$0.hasPrefix(".") }).map { snapshots.appending(path: $0) }
     }
 
     private static func openLog(_ url: URL) -> FileHandle? {
