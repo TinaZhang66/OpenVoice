@@ -21,6 +21,11 @@ final class Permissions: ObservableObject {
 
     var allGranted: Bool { microphone && inputMonitoring && accessibility }
 
+    /// Set just before reopen() quits the app, so OnboardingView's onDisappear
+    /// (closing the window normally counts as done) doesn't mistake this
+    /// quit-and-relaunch for the user finishing or closing onboarding.
+    private(set) var isReopening = false
+
     /// The missing ones' names, for the menu's warning.
     var missing: [String] {
         [(microphone, tr("Microphone", "麦克风")), (inputMonitoring, tr("Input Monitoring", "输入监控")),
@@ -63,16 +68,17 @@ final class Permissions: ObservableObject {
         }
     }
 
-    /// The first time, the request: it adds OpenVoice to the list and
-    /// shows the system prompt, which leads to the setting. After that
-    /// macOS shows nothing, so this opens the setting itself.
+    /// Unlike Microphone and Accessibility, macOS doesn't reliably show a
+    /// system prompt for this one — the first call can silently add OpenVoice
+    /// to the (unchecked) list with no visible feedback at all. So every
+    /// call, first or not, also opens the setting itself and shows the drag
+    /// helper: one click always gets you where you need to be.
     func requestInputMonitoring() {
         if firstRequest("inputMonitoring") {
             _ = CGRequestListenEventAccess()
-        } else {
-            openSettings("Privacy_ListenEvent")
-            DragHelper.show(tr("Input Monitoring", "输入监控"), granted: \.inputMonitoring)
         }
+        openSettings("Privacy_ListenEvent")
+        DragHelper.show(tr("Input Monitoring", "输入监控"), granted: \.inputMonitoring)
     }
 
     /// Whether the user has been sent to grant Input Monitoring. macOS applies
@@ -82,6 +88,7 @@ final class Permissions: ObservableObject {
     /// Quits and opens OpenVoice again, so a newly granted Input Monitoring
     /// applies. The new instance opens once this one has exited.
     func reopen() {
+        isReopening = true
         let script = "while kill -0 \(getpid()) 2>/dev/null; do sleep 0.2; done; open \"$0\""
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -90,15 +97,18 @@ final class Permissions: ObservableObject {
         NSApp.terminate(nil)
     }
 
+    /// macOS's own prompt (with its "Open System Settings" button) isn't
+    /// reliably shown every time either, so — as with Input Monitoring —
+    /// every call also opens the setting directly and shows the drag
+    /// helper, instead of making the user click Enable a second time.
     func requestAccessibility() {
         if firstRequest("accessibility") {
             // kAXTrustedCheckOptionPrompt's value; the C global itself is a
             // mutable var, which Swift 6 won't read from concurrent code.
             _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-        } else {
-            openSettings("Privacy_Accessibility")
-            DragHelper.show(tr("Accessibility", "辅助功能"), granted: \.accessibility)
         }
+        openSettings("Privacy_Accessibility")
+        DragHelper.show(tr("Accessibility", "辅助功能"), granted: \.accessibility)
     }
 
     /// True the first time it is called for `permission`, ever.

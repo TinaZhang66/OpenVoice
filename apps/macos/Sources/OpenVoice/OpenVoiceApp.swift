@@ -24,8 +24,12 @@ struct OpenVoiceApp: App {
             MainWindowView()
         }
 
-        Window(tr("Welcome to OpenVoice", "欢迎使用 OpenVoice"), id: "onboarding") {
+        Window(tr("OpenVoice — Getting Started", "OpenVoice — 新手指南"), id: "onboarding") {
             OnboardingView()
+        }
+
+        Window(tr("OpenVoice — Permissions", "OpenVoice — 权限"), id: "permissions") {
+            PermissionsCheckView()
         }
     }
 
@@ -49,10 +53,18 @@ private struct MenuBarIcon: View {
     var body: some View {
         Image(systemName: symbol)
             .task {
-                if !AppSettings.shared.hasCompletedOnboarding {
+                guard !AppSettings.shared.hasCompletedOnboarding else { return }
+                // openWindow can silently no-op if the other Window scenes
+                // haven't finished registering yet, a race this view's .task
+                // (run as soon as the menu bar icon itself appears) can lose
+                // on a fast relaunch, e.g. right after reopen(). Retry until
+                // the window actually shows up.
+                for _ in 0..<20 {
                     openWindow(id: "onboarding")
-                    NSApp.activate(ignoringOtherApps: true)
+                    if NSApp.windows.contains(where: { $0.identifier?.rawValue == "onboarding" }) { break }
+                    try? await Task.sleep(for: .milliseconds(100))
                 }
+                NSApp.activate(ignoringOtherApps: true)
             }
     }
 }
