@@ -172,9 +172,12 @@ class Product:
                "version": info.get("CFBundleShortVersionString", ""), "build": info.get("CFBundleVersion", ""),
                "binary_sha256": sha256(Path(self.binary)), "key": self.key, "trigger": self.trigger}
         if self.name == "voxt" and self.history_db and self.history_db.exists():
-            with sqlite3.connect(f"file:{self.history_db}?mode=ro", uri=True) as db:
-                row = db.execute("select doc from documents where key='settings:app'").fetchone()
-            out["settings"] = json.loads(row[0]) if row else None
+            try:   # read-only needs the app running: its WAL index exists only then
+                with sqlite3.connect(f"file:{self.history_db}?mode=ro", uri=True) as db:
+                    row = db.execute("select doc from documents where key='settings:app'").fetchone()
+                out["settings"] = json.loads(row[0]) if row else None
+            except sqlite3.Error as e:
+                out["settings"] = {"unreadable": str(e)}
             models = Path.home() / "Library/Application Support/SGLang Omni/models"
             out["models"] = {d.name[8:].replace("--", "/", 1): (d / "refs/main").read_text().strip()
                              for d in sorted(models.glob("models--*")) if (d / "refs/main").exists()}
@@ -400,6 +403,9 @@ def run_warm(product: Product, items: List[dict], testset_dir: Path, args, out: 
             rows.append(row)
             print(f"{n:4} {item['id']:12} {row['status']:10} stop→text {fmt(row['stop_to_text_ms'])}"
                   f"  sim {row['similarity']:.2f}  {row['text'][:50]}")
+            if len(rows) >= 3 and all(r["status"] == "error" for r in rows[-3:]):
+                print(f"stopping: three errors in a row ({row.get('error')})")
+                return rows
             time.sleep(args.gap_s)
     return rows
 
@@ -544,6 +550,9 @@ def main() -> None:
                                          for w in wanted)]
     if not items:
         sys.exit("no recordings match --items")
+    if args.state == "warm" and not product.running():
+        product.launch()
+        time.sleep(5)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "run.json").write_text(json.dumps({
         "started": datetime.now(timezone.utc).isoformat(timespec="seconds"), "machine": machine(),

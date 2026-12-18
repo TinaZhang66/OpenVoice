@@ -270,13 +270,16 @@ final class TextTarget {
         self.app = app
         let root = AXUIElementCreateApplication(app.processIdentifier)
         guard let wins = axAttr(root, kAXWindowsAttribute) as? [AXUIElement], !wins.isEmpty else { throw fail("TextEdit has no window") }
-        var queue: [AXUIElement] = [wins[0]], found: AXUIElement?
+        // Search document windows only: macOS can put other windows in front, such as
+        // the input-source indicator shown after the input source changes.
+        let docs = wins.filter { (axAttr($0, kAXSubroleAttribute) as? String) == "AXStandardWindow" }
+        var queue: [AXUIElement] = docs.isEmpty ? wins : docs, found: AXUIElement?
         while !queue.isEmpty && found == nil {
             let el = queue.removeFirst()
             if (axAttr(el, kAXRoleAttribute) as? String) == "AXTextArea" { found = el; break }
             queue += (axAttr(el, kAXChildrenAttribute) as? [AXUIElement]) ?? []
         }
-        guard let a = found else { throw fail("no text area in TextEdit's front window") }
+        guard let a = found else { throw fail("no text area in any TextEdit document window") }
         area = a
     }
 
