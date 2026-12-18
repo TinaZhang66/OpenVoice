@@ -1,0 +1,563 @@
+{
+ "name": "openvoice-dictation-v1",
+ "created": "2026-12-18",
+ "license": "CC BY 4.0 (LibriSpeech: Panayotov et al. 2015; FLEURS: Conneau et al. 2022)",
+ "speech_bounds": "10 ms frames, first and last frame within 35 dB of the clip's loudest; clips cut to 300 ms before and 500 ms after the speech, zero-padded where the source is shorter",
+ "seed": 20261218,
+ "tiers": {
+  "short": [
+   2.0,
+   5.0
+  ],
+  "medium": [
+   8.0,
+   15.0
+  ],
+  "long": [
+   20.0,
+   40.0
+  ]
+ },
+ "items": [
+  {
+   "id": "en-short-1",
+   "lang": "en",
+   "tier": "short",
+   "file": "audio/en-short-1.wav",
+   "sha256": "f8cae4c73450fb8617959e0ebf7f5e29a76ae2e6ac731b6b9c14d1c22f00c8ec",
+   "duration_ms": 5390,
+   "speech_start_ms": 300,
+   "speech_end_ms": 4900,
+   "text": "The hours passed wearily by and movement could yet be heard about the hall",
+   "source": "librispeech/test-clean",
+   "source_id": "61-70970-0018",
+   "source_sha256": "a41da957859c40b5271e3d40098507ab163e98c615c689f238e0a4a00c10b640",
+   "source_cut_ms": [
+    -300,
+    5090
+   ]
+  },
+  {
+   "id": "en-short-2",
+   "lang": "en",
+   "tier": "short",
+   "file": "audio/en-short-2.wav",
+   "sha256": "100a32f0d340480e019499c166ba9cad740578190bf1bc0b5ea6db7c91805e07",
+   "duration_ms": 3480,
+   "speech_start_ms": 300,
+   "speech_end_ms": 2980,
+   "text": "Come we'll have our coffee in the other room and you can smoke",
+   "source": "librispeech/test-clean",
+   "source_id": "4446-2273-0019",
+   "source_sha256": "3bb9830f9c1a6f38781e0dce12f5174dd80954f5782a3288460356c4227af9fe",
+   "source_cut_ms": [
+    90,
+    3570
+   ]
+  },
+  {
+   "id": "en-short-3",
+   "lang": "en",
+   "tier": "short",
+   "file": "audio/en-short-3.wav",
+   "sha256": "f747abe799f9ba8257727788fee067c34dbcd39b899884ce7ae6d2ba1c9f4976",
+   "duration_ms": 5300,
+   "speech_start_ms": 300,
+   "speech_end_ms": 4810,
+   "text": "Length of service fourteen years three months and five days",
+   "source": "librispeech/test-clean",
+   "source_id": "5105-28233-0000",
+   "source_sha256": "d8feecd74fe14ae2f00c1c2f65ba77c07f82dbd76aaa0934f3569f91f2b14d34",
+   "source_cut_ms": [
+    -300,
+    5000
+   ]
+  },
+  {
+   "id": "en-short-4",
+   "lang": "en",
+   "tier": "short",
+   "file": "audio/en-short-4.wav",
+   "sha256": "1f8377883d1d36313d5d5a399c006cad002ffd80203dc9b79bdb71fcd25a53f5",
+   "duration_ms": 3730,
+   "speech_start_ms": 300,
+   "speech_end_ms": 3240,
+   "text": "But even the unsuccessful dramatist has his moments",
+   "source": "librispeech/test-clean",
+   "source_id": "7176-92135-0002",
+   "source_sha256": "097bc7e8963d5fd12512dac0a950a93747b0de2dd41aa3f8bb597bad1c052b5e",
+   "source_cut_ms": [
+    180,
+    3910
+   ]
+  },
+  {
+   "id": "en-short-5",
+   "lang": "en",
+   "tier": "short",
+   "file": "audio/en-short-5.wav",
+   "sha256": "170eb528e6f2e0a41a4cdb0493d6a24fe2ba1184c4cc49bb9b4cd90677a28ffb",
+   "duration_ms": 5710,
+   "speech_start_ms": 300,
+   "speech_end_ms": 5210,
+   "text": "Footnote sumner to shannon may twelfth eighteen fifty six",
+   "source": "librispeech/test-clean",
+   "source_id": "7729-102255-0027",
+   "source_sha256": "fefe7c4a1079e1757b94704be44d713e60593631494a130c0e66d6af796a4a4a",
+   "source_cut_ms": [
+    350,
+    6060
+   ]
+  },
+  {
+   "id": "en-medium-1",
+   "lang": "en",
+   "tier": "medium",
+   "file": "audio/en-medium-1.wav",
+   "sha256": "1482bc21cdbc865d8ebf3e1210b23321008cc7c7fbbb14a876a58d06717071b0",
+   "duration_ms": 13790,
+   "speech_start_ms": 300,
+   "speech_end_ms": 13290,
+   "text": "The king's ears were now open to montrose's counsels who proposed none but the boldest and most daring agreeably to the desperate state of the royal cause in scotland",
+   "source": "librispeech/test-clean",
+   "source_id": "8224-274381-0003",
+   "source_sha256": "53c628a4041b3fda50f32d99425e9501073b212503b1c21581c4b1d83eb505ba",
+   "source_cut_ms": [
+    -240,
+    13550
+   ]
+  },
+  {
+   "id": "en-medium-2",
+   "lang": "en",
+   "tier": "medium",
+   "file": "audio/en-medium-2.wav",
+   "sha256": "fe3b8d3ec65bd8556bbe1c3695654b5fadeff6594399e57b92c93b43b603da96",
+   "duration_ms": 9260,
+   "speech_start_ms": 300,
+   "speech_end_ms": 8760,
+   "text": "To embarrass this damaging exposure judge lecompte issued a writ against the ex governor on a frivolous charge of contempt",
+   "source": "librispeech/test-clean",
+   "source_id": "7729-102255-0019",
+   "source_sha256": "30e5b7afeb591bb9aba3f023d964857675280c0224013f7e23bffcdf592eead1",
+   "source_cut_ms": [
+    -40,
+    9220
+   ]
+  },
+  {
+   "id": "en-medium-3",
+   "lang": "en",
+   "tier": "medium",
+   "file": "audio/en-medium-3.wav",
+   "sha256": "93d07db1d59ac1a8bb0ea071aa811e276be074b674cd4dbde83a3db14212a107",
+   "duration_ms": 11590,
+   "speech_start_ms": 300,
+   "speech_end_ms": 11090,
+   "text": "Margolotte had first made the girl's form from the patchwork quilt and then she had dressed it with a patchwork skirt and an apron with pockets in it using the same gay material throughout",
+   "source": "librispeech/test-clean",
+   "source_id": "1284-1181-0001",
+   "source_sha256": "8ad2da841751882c0cb73b8c4f1cd4e22cd743466ad74fc7b220934a76987ff1",
+   "source_cut_ms": [
+    -60,
+    11530
+   ]
+  },
+  {
+   "id": "en-medium-4",
+   "lang": "en",
+   "tier": "medium",
+   "file": "audio/en-medium-4.wav",
+   "sha256": "570cc7cb72f056ed37d76dfecdff275bb045ccd22e694cf8f3f7634eec9a8c69",
+   "duration_ms": 14850,
+   "speech_start_ms": 300,
+   "speech_end_ms": 14350,
+   "text": "The place he had was a very good one the sun shone on him as to fresh air there was enough of that and round him grew many large sized comrades pines as well as firs",
+   "source": "librispeech/test-clean",
+   "source_id": "672-122797-0001",
+   "source_sha256": "db2e7f1a0b8bf6130c2b8cd104cc6b9dee0d0ffd3ab5eb68fad072a3e442b956",
+   "source_cut_ms": [
+    220,
+    15070
+   ]
+  },
+  {
+   "id": "en-medium-5",
+   "lang": "en",
+   "tier": "medium",
+   "file": "audio/en-medium-5.wav",
+   "sha256": "9fd511d3e7c55d58958cc90d3638403cd17dc53de09f4e5b5fe536ccecc6cdf8",
+   "duration_ms": 12270,
+   "speech_start_ms": 300,
+   "speech_end_ms": 11770,
+   "text": "Delia came to the parlor and with an air of great mystery beckoned the children aside and said to them in a whisper leave andella and rosalie here and don't say a word to them",
+   "source": "librispeech/test-clean",
+   "source_id": "7021-79740-0010",
+   "source_sha256": "50802fafcb5aabac61cc151af9f4773e2764af4f493f75405cd1b0cfac30b479",
+   "source_cut_ms": [
+    -10,
+    12260
+   ]
+  },
+  {
+   "id": "en-long-1",
+   "lang": "en",
+   "tier": "long",
+   "file": "audio/en-long-1.wav",
+   "sha256": "6bc4734205a91abb1cc41470aeba6fa0df4e6c4f052923aeeb5c7f0d75c6e2ba",
+   "duration_ms": 23690,
+   "speech_start_ms": 300,
+   "speech_end_ms": 23190,
+   "text": "She was honourably buried in the church of saint sauveur without the slightest opposition from the venerable priest who far from sharing the anti christain intolerancy of the clergy in general said that her profession as an actress had not hindered her from being a good christian and that the earth was the common mother of all human beings as jesus christ had been the saviour of all mankind",
+   "source": "librispeech/test-clean",
+   "source_id": "3729-6852-0008",
+   "source_sha256": "5b2f6079a737f8c45ca2f5ecc3b49534b1f51b1ade48da50e9d1d058fe47aea4",
+   "source_cut_ms": [
+    130,
+    23820
+   ]
+  },
+  {
+   "id": "en-long-2",
+   "lang": "en",
+   "tier": "long",
+   "file": "audio/en-long-2.wav",
+   "sha256": "07f50f98b5fefa2ea0d9090a12ce5fa20f93dbcd1d88d7ece921744dfe97c9d5",
+   "duration_ms": 28140,
+   "speech_start_ms": 300,
+   "speech_end_ms": 27640,
+   "text": "He must descend with his heart full of charity and severity at the same time as a brother and as a judge to those impenetrable casemates where crawl pell mell those who bleed and those who deal the blow those who weep and those who curse those who fast and those who devour those who endure evil and those who inflict it",
+   "source": "librispeech/test-clean",
+   "source_id": "4507-16021-0032",
+   "source_sha256": "cf872613e0d590501ff569c17e5f9d525920c4babeda14ac94577f60cfc54401",
+   "source_cut_ms": [
+    100,
+    28240
+   ]
+  },
+  {
+   "id": "en-long-3",
+   "lang": "en",
+   "tier": "long",
+   "file": "audio/en-long-3.wav",
+   "sha256": "9ee8a7b8706daac73df8bf7d2a0d17ff0e644e44ea1062a009dd2a239667a291",
+   "duration_ms": 21030,
+   "speech_start_ms": 300,
+   "speech_end_ms": 20550,
+   "text": "I can no more help spending my life in trying to do what i can for the souls of others than you could help running if you heard little totty crying at the other end of the house the voice would go to your heart you would think the dear child was in trouble or in danger and you couldn't rest without running to help her and comfort her",
+   "source": "librispeech/test-clean",
+   "source_id": "2094-142345-0038",
+   "source_sha256": "80ccf669afc5e6f2c2265fbd5313210b91ee1711c0dda605a78d85c1fe0fca89",
+   "source_cut_ms": [
+    -300,
+    20730
+   ]
+  },
+  {
+   "id": "en-long-4",
+   "lang": "en",
+   "tier": "long",
+   "file": "audio/en-long-4.wav",
+   "sha256": "fc1986938b6b26c192ee49fe9293f0a9a856a60a41296a6a988e615a895f6df8",
+   "duration_ms": 25640,
+   "speech_start_ms": 300,
+   "speech_end_ms": 25150,
+   "text": "Hester prynne went one day to the mansion of governor bellingham with a pair of gloves which she had fringed and embroidered to his order and which were to be worn on some great occasion of state for though the chances of a popular election had caused this former ruler to descend a step or two from the highest rank he still held an honourable and influential place among the colonial magistracy",
+   "source": "librispeech/test-clean",
+   "source_id": "1221-135767-0000",
+   "source_sha256": "3c2a567579ba2887aceba70a639f5ef78fbd75e896c4ee1f1af417697ceb9079",
+   "source_cut_ms": [
+    -300,
+    25340
+   ]
+  },
+  {
+   "id": "en-long-5",
+   "lang": "en",
+   "tier": "long",
+   "file": "audio/en-long-5.wav",
+   "sha256": "ce5bf87b3bd7de43adcef9f67ff149d9d87fc23f033c0be72aca90f46949c775",
+   "duration_ms": 23840,
+   "speech_start_ms": 300,
+   "speech_end_ms": 23340,
+   "text": "Now you will see in these studies that the moment the white is inclosed properly and harmonized with the other hues it becomes somehow more precious and pearly than the white paper and that i am not afraid to leave a whole field of untreated white paper all round it being sure that even the little diamonds in the round window will tell as jewels if they are gradated justly",
+   "source": "librispeech/test-clean",
+   "source_id": "1188-133604-0009",
+   "source_sha256": "f5bd36156c4be312917bb118ead088ba2782a545ffbe5c6a925e6522583cba06",
+   "source_cut_ms": [
+    -290,
+    23550
+   ]
+  },
+  {
+   "id": "zh-short-1",
+   "lang": "zh",
+   "tier": "short",
+   "file": "audio/zh-short-1.wav",
+   "sha256": "90587f6335ace38ae8b130010073e3750f979de19ef86e190aa6e8325e919372",
+   "duration_ms": 3400,
+   "speech_start_ms": 300,
+   "speech_end_ms": 2900,
+   "text": "把滑雪路线想象成类似的徒步路线。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "1616036760280829004.wav",
+   "source_sha256": "0595789d9d4dc38ac2b5aff9a4cd94e69d47635d5a552df9bf7fb522e4dbd847",
+   "source_cut_ms": [
+    1440,
+    4840
+   ]
+  },
+  {
+   "id": "zh-short-2",
+   "lang": "zh",
+   "tier": "short",
+   "file": "audio/zh-short-2.wav",
+   "sha256": "5d1e25d512cb1500792391b9af51841639deb9c88cd85f9a335dc7db990b9eed",
+   "duration_ms": 4560,
+   "speech_start_ms": 300,
+   "speech_end_ms": 4060,
+   "text": "这些夫妇可能会为他们的孩子制定收养计划。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "8549674254350790989.wav",
+   "source_sha256": "3a24da7f2e9adb8bfd76dad7c511956f8531c2ce896b4c51ca8a27a466886d04",
+   "source_cut_ms": [
+    460,
+    5020
+   ]
+  },
+  {
+   "id": "zh-short-3",
+   "lang": "zh",
+   "tier": "short",
+   "file": "audio/zh-short-3.wav",
+   "sha256": "6ab0ead5ccb8fd670a305aeea01d2b0ed7b9ac48a113becba7f1d6dfbdd8a2b8",
+   "duration_ms": 4250,
+   "speech_start_ms": 300,
+   "speech_end_ms": 3750,
+   "text": "电视报道显示，有白烟从工厂里冒出。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "3637815542348192629.wav",
+   "source_sha256": "cd39be9406f12c27cef3f6156ad6f92e9a0789e55582ec5683f2d2e78527c0d1",
+   "source_cut_ms": [
+    720,
+    4970
+   ]
+  },
+  {
+   "id": "zh-short-4",
+   "lang": "zh",
+   "tier": "short",
+   "file": "audio/zh-short-4.wav",
+   "sha256": "72cb4865f770e51739991ea8e7aed39a708d879303458803494ed23edde91908",
+   "duration_ms": 5090,
+   "speech_start_ms": 300,
+   "speech_end_ms": 4590,
+   "text": "这是区分某些动词和宾语的一个重要方法。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "9674297047338995817.wav",
+   "source_sha256": "760d530ac46f3d2065f364f94cba3e52023ae5bc67eddbc66b7400651d7656cb",
+   "source_cut_ms": [
+    -300,
+    4790
+   ]
+  },
+  {
+   "id": "zh-short-5",
+   "lang": "zh",
+   "tier": "short",
+   "file": "audio/zh-short-5.wav",
+   "sha256": "d2b3e4116db127d77a46354828200786896cb35e9a5cad558d018c5c35011db3",
+   "duration_ms": 5190,
+   "speech_start_ms": 300,
+   "speech_end_ms": 4690,
+   "text": "真正“隐形团队”的存在 (Larson 和 LaFasto，1989，p109），也是虚拟团队的一个独特组成部分。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "6432939278840582062.wav",
+   "source_sha256": "7f0f75c34ad460e7ade7351bc51708ba3f55ca018540023dbc6ea41d676caabb",
+   "source_cut_ms": [
+    1020,
+    6210
+   ]
+  },
+  {
+   "id": "zh-medium-1",
+   "lang": "zh",
+   "tier": "medium",
+   "file": "audio/zh-medium-1.wav",
+   "sha256": "4e7b7b824bdb5ddd406c63d9089c4063c885d116e7a515f50524fa143ba44f8d",
+   "duration_ms": 10290,
+   "speech_start_ms": 300,
+   "speech_end_ms": 9790,
+   "text": "因此，这种格式的宽高比（除以 12 得到最简单的整数比）便是 3:2。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "9519471631565549023.wav",
+   "source_sha256": "1c231405ba4c9c460008fb44dd8b6cc7d71379e4439fa63c356bbaccaf75aa0f",
+   "source_cut_ms": [
+    80,
+    10370
+   ]
+  },
+  {
+   "id": "zh-medium-2",
+   "lang": "zh",
+   "tier": "medium",
+   "file": "audio/zh-medium-2.wav",
+   "sha256": "566909c9e3eb6495ad72404be982f9422a9528c3e3a420a672190c98659399af",
+   "duration_ms": 14410,
+   "speech_start_ms": 300,
+   "speech_end_ms": 13910,
+   "text": "它由“维希”法国人统治。这些法国人在 1940 年与德国人达成了和平协议，不反抗侵略者，而是和他们合作。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "9898129813101250243.wav",
+   "source_sha256": "d0ad6cfae77514ed5f6ae421dffbbb0b9570118d8e8d9da28c4cc1c5d2d6bdff",
+   "source_cut_ms": [
+    90,
+    14500
+   ]
+  },
+  {
+   "id": "zh-medium-3",
+   "lang": "zh",
+   "tier": "medium",
+   "file": "audio/zh-medium-3.wav",
+   "sha256": "d55155b475026ca72b1d6e4a0d2402509080f494d5ab3a03aec62f276b1b0f77",
+   "duration_ms": 14000,
+   "speech_start_ms": 300,
+   "speech_end_ms": 13500,
+   "text": "胡纳已经辞职，他在内阁中的位置将由国会议员埃德·戴维 (Ed Davey) 接替。预计国会议员诺曼·兰姆 (Norman Lamb) 将接替戴维空出的商务部长一职。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "13508494454011641653.wav",
+   "source_sha256": "501f8187b0657f3a59cf5c16da9c25436b5480176660573c60442a8dd35bb836",
+   "source_cut_ms": [
+    90,
+    14090
+   ]
+  },
+  {
+   "id": "zh-medium-4",
+   "lang": "zh",
+   "tier": "medium",
+   "file": "audio/zh-medium-4.wav",
+   "sha256": "98a0d354875695ac480d82bb8436e9cee5104edf1b56346f91936c767ad0c6a3",
+   "duration_ms": 13350,
+   "speech_start_ms": 300,
+   "speech_end_ms": 12850,
+   "text": "摩洛哥苏丹将该市重建为 Daru l-Badya。西班牙商人在这里建立了贸易基地，并将其命名为卡萨布兰卡。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "11448789813502529641.wav",
+   "source_sha256": "7d7d673c0c7dbc4bb3efa9a6ad82340c301aec38fcd79b22609fb66c5634f5ac",
+   "source_cut_ms": [
+    1090,
+    14440
+   ]
+  },
+  {
+   "id": "zh-medium-5",
+   "lang": "zh",
+   "tier": "medium",
+   "file": "audio/zh-medium-5.wav",
+   "sha256": "a2b6db6dbcfce8a66bb069267d3467109fcc2fa05aae87eada328ee19e53d9e6",
+   "duration_ms": 15140,
+   "speech_start_ms": 300,
+   "speech_end_ms": 14640,
+   "text": "例如，北卡罗莱纳州本尼特学校 ( Bennet School) 的学生每年都会设计一个有关他们的州府之行的网站。网站每年都会重新设计，但是老版本会在线保存，用作剪贴簿。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "10777625043982141593.wav",
+   "source_sha256": "985f36dee7ad9a5d2c44308a7e939d2a5dfe89acd1569832d8bd62b3f9481713",
+   "source_cut_ms": [
+    1060,
+    16200
+   ]
+  },
+  {
+   "id": "zh-long-1",
+   "lang": "zh",
+   "tier": "long",
+   "file": "audio/zh-long-1.wav",
+   "sha256": "1c0f344e8cdad3280920c700ed756d1cfe43dbbeb1e11322e6fd785eb06922e2",
+   "duration_ms": 21870,
+   "speech_start_ms": 300,
+   "speech_end_ms": 21370,
+   "text": "自 1988 年以来，投票箱就必须是透明的，这样选民和观察员才能看到投票开始时箱内没有信封，还能看到除了那些及时统计过、有权投票的选民以外，没有其他人向箱内投入信封。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "5655534691025010514.wav",
+   "source_sha256": "fec92045eb04b225775351d9483869caed503031c6c5e1e7442a73a424029ba0",
+   "source_cut_ms": [
+    6400,
+    28270
+   ]
+  },
+  {
+   "id": "zh-long-2",
+   "lang": "zh",
+   "tier": "long",
+   "file": "audio/zh-long-2.wav",
+   "sha256": "9e11c384ca663693a5e7056f7ed10aadc44b074682db302d1ec05f5cbb771a2c",
+   "duration_ms": 20960,
+   "speech_start_ms": 300,
+   "speech_end_ms": 20460,
+   "text": "巴塞罗那的官方语言为加泰罗尼亚语和西班牙语。大约一半的当地人更愿意说加泰罗尼亚语，绝大多数人都听懂加泰罗尼亚语，至于西班牙语，几乎每个人都能听懂。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "8413834405268986815.wav",
+   "source_sha256": "d6564aeebede182f7ebc7802b2c4656984018b88fc53637e86de10c2c2bf89ef",
+   "source_cut_ms": [
+    80,
+    21040
+   ]
+  },
+  {
+   "id": "zh-long-3",
+   "lang": "zh",
+   "tier": "long",
+   "file": "audio/zh-long-3.wav",
+   "sha256": "73ac571583e287c1167c0d81447ab81b3bf9ce8febb2dc89740d726ecaa8baf3",
+   "duration_ms": 21480,
+   "speech_start_ms": 300,
+   "speech_end_ms": 20990,
+   "text": "来自美国普林斯顿大学和瑞典乌普萨拉大学的研究人员报告称，由于当地特有的达尔文雀中的勇地雀和外来的仙人掌大嘴地雀之间的繁殖，这个新物种只进化了两代，尽管人们认为这一过程需要更长的时间。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "11200349212664177752.wav",
+   "source_sha256": "43e5657d4c0eb67389374e5ba1e17dadc625e9f4c8d7447d08e696ba3720d6f4",
+   "source_cut_ms": [
+    -290,
+    21190
+   ]
+  },
+  {
+   "id": "zh-long-4",
+   "lang": "zh",
+   "tier": "long",
+   "file": "audio/zh-long-4.wav",
+   "sha256": "1c7fd3942bb5e1fc31f957b8773ed524d6497bc6f14e377d337dbaa21d9a23ce",
+   "duration_ms": 21390,
+   "speech_start_ms": 300,
+   "speech_end_ms": 20890,
+   "text": "佩里表示，他会“返回得克萨斯，评估今晚党团会议的结果，明确自己在这次较量中是否有胜算的余地”。但后来他又表示会继续参加竞选，并参加于 1 月 21 日在南卡罗莱纳州举行的初选。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "17802342630468379709.wav",
+   "source_sha256": "ac711715c89e1444c1b341fc01107278a21e8c994e6ae33516246ba063af1be3",
+   "source_cut_ms": [
+    100,
+    21490
+   ]
+  },
+  {
+   "id": "zh-long-5",
+   "lang": "zh",
+   "tier": "long",
+   "file": "audio/zh-long-5.wav",
+   "sha256": "6de4402ad093673b92f07f5579e95d0bf9bbd472e4309669b128e3fc440e4201",
+   "duration_ms": 24040,
+   "speech_start_ms": 300,
+   "speech_end_ms": 23540,
+   "text": "虽然没有人能确定作者是谁，但这个大型羊皮纸文档（尺寸为 29¾ 英寸乘以 24½ 英寸）据称在刚写成的时候是卷起来存放的。",
+   "source": "google/fleurs cmn_hans_cn/test",
+   "source_id": "6889320356336789773.wav",
+   "source_sha256": "a731788751b857384e9f7e3c5043e7449e6aa59755cf32b7d5ea2ccc5fcff4d8",
+   "source_cut_ms": [
+    -120,
+    23920
+   ]
+  }
+ ]
+}

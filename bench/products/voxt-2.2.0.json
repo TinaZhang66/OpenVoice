@@ -1,0 +1,154 @@
+{
+ "app": "Voxt",
+ "version": "2.2.0",
+ "dmg_sha256": "2d96d5ebbc73587312b2078b3d6d575c77723b8971c143b8151c7bfce31c2fdf",
+ "setup": "fresh data, guide followed with every default, 2026-12-18",
+ "speech_model": "mlx-community/Qwen3-ASR-1.7B-8bit (recommended in the guide; streams text while speaking)",
+ "language_model": null,
+ "cleanup_note": "clean-up switch on by default but no language model is set up out of the box, so Transcribe types the text as recognised",
+ "shortcut": {
+  "transcribe": "RightOption",
+  "trigger": "tap (press to start, press again to stop)"
+ },
+ "microphone": "system default input",
+ "models_on_disk": {
+  "mlx-community/Qwen3-ASR-1.7B-8bit": "a8379a2e2f9e313c9292cdf1af4055ab56d50d55",
+  "wilsonzheng0327/Qwen3-ASR-1.7B-dflash": "23a0db8ae3f0724ccb7227c969a57651ddade2e0",
+  "mlx-community/silero-vad-v6": "2ebf4a5e10726a2e78ddd4d70eedfb6f1c33eb06"
+ },
+ "settings": {
+  "version": 8,
+  "general": {
+   "language": "",
+   "menuBar": true,
+   "closeToTray": true
+  },
+  "appearance": {
+   "theme": "system",
+   "palette": "#0d9384",
+   "windowTransparency": 8,
+   "scale": 1,
+   "reduceMotion": false,
+   "opening": true,
+   "openingMillis": 2000
+  },
+  "privacy": {
+   "keepHistory": true,
+   "keepAudio": false
+  },
+  "audio": {
+   "sounds": true
+  },
+  "overlay": {
+   "position": "bottom",
+   "opacity": 0.8,
+   "radius": 24,
+   "margin": 96,
+   "liveLines": true
+  },
+  "features": {
+   "transcribe": {
+    "hotkeys": [
+     {
+      "keys": "RightOption",
+      "trigger": "tap"
+     }
+    ],
+    "enhance": true,
+    "cleanup": true,
+    "recleanSentences": 2
+   },
+   "translate": {
+    "hotkeys": [
+     {
+      "keys": "RightOption+Shift",
+      "trigger": "tap"
+     }
+    ],
+    "cleanup": true
+   },
+   "rewrite": {
+    "hotkeys": [
+     {
+      "keys": "Control+RightOption",
+      "trigger": "tap"
+     }
+    ],
+    "cleanup": true,
+    "polishInstruction": true,
+    "showCard": true
+   },
+   "pasteLast": {
+    "keys": "Control+Option+V",
+    "trigger": "tap"
+   },
+   "cancel": {
+    "keys": "Escape",
+    "trigger": "tap"
+   },
+   "note": {
+    "keys": "RightCommand",
+    "trigger": "tap"
+   },
+   "sessions": [
+    {
+     "keys": ""
+    },
+    {
+     "keys": ""
+    },
+    {
+     "keys": ""
+    },
+    {
+     "keys": "Option+Tab",
+     "trigger": "tap"
+    }
+   ],
+   "returnFinishes": true
+  },
+  "appEnhancement": {
+   "enabled": true
+  },
+  "dictionary": {
+   "enabled": true,
+   "asrHints": true,
+   "glossary": true,
+   "learn": true
+  },
+  "setup": {
+   "done": true
+  },
+  "family": {
+   "follow": {
+    "general.language": true,
+    "models.root": true,
+    "network.hfEndpoints": true,
+    "network.proxy": true
+   },
+   "migrated": true,
+   "keysSince": {
+    "note": {
+     "keys": "RightCommand",
+     "since": "2026-12-18T21:21:44Z"
+    },
+    "pasteLast": {
+     "keys": "Control+Option+V",
+     "since": "2026-12-18T21:21:44Z"
+    },
+    "rewrite": {
+     "keys": "Control+RightOption",
+     "since": "2026-12-18T21:21:44Z"
+    },
+    "transcribe": {
+     "keys": "RightOption",
+     "since": "2026-12-18T21:21:44Z"
+    },
+    "translate": {
+     "keys": "RightOption+Shift",
+     "since": "2026-12-18T21:21:44Z"
+    }
+   }
+  }
+ }
+}
