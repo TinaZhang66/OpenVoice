@@ -398,6 +398,7 @@ func cmdDictate(_ a: Args) throws {
     let player = try Player(device: try findDevice(device, input: false))
     let buf = try loadWav(wav)
     let durationMs = Double(buf.frameLength) / buf.format.sampleRate * 1000
+    let leftover = target.text ?? ""   // text that arrived after the last dictation was done with
     try target.clearAndFocus()
     sleepMs(200)
 
@@ -443,7 +444,9 @@ func cmdDictate(_ a: Args) throws {
           "t_stop_ns": tStop, "t_first_text_ns": first ?? NSNull(), "t_final_text_ns": final_ ?? NSNull(),
           "first_text_after_speech_end_ms": rel(first), "final_text_after_speech_end_ms": rel(final_),
           "final_text_after_stop_ms": final_.map { (Double($0) - Double(tStop)) / 1e6 } ?? NSNull(),
-          "loopback_ms": loopbackMs, "changes": changes.count > 200 ? Array(changes.suffix(200)) : changes,
+          "loopback_ms": loopbackMs, "leftover": leftover,
+          "change_times_after_stop_ms": changes.map { (Double($0["t_ns"] as! UInt64) - Double(tStop)) / 1e6 },
+          "changes": changes.count > 200 ? Array(changes.suffix(200)) : changes,
           "change_count": changes.count])
 }
 
@@ -456,6 +459,9 @@ do {
     case "input": try cmdInput(args)
     case "loopback": try cmdLoopback(args)
     case "textedit": try cmdTextEdit(args)
+    case "key":   // one tap of a key or shortcut, e.g. to cancel a session that is out of step
+        guard let spec = args.positional.dropFirst().first else { throw fail("key SPEC") }
+        try KeySpec(spec).tap(); emit(["status": "ok"])
     case "dictate": try cmdDictate(args)
     default: throw fail("usage: ovbench devices | input get|set NAME | loopback | textedit FILE | dictate --wav F --speech-end-ms N --key SPEC")
     }

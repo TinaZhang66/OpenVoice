@@ -65,6 +65,9 @@ PRODUCTS = {
         "key": None, "trigger": "tap", "history_db": None,
         # model servers are told their port on the command line
         "port_roles": {8100: "asr", 8103: "asr_fast", 8101: "llm", 8106: "embed"},
+        # what the app itself checks before it lets a dictation start (HostSupervisor.probe)
+        "ready_urls": {"host": "http://127.0.0.1:8765/v1/capabilities", "asr": "http://127.0.0.1:8100/v1/models",
+                       "asr_fast": "http://127.0.0.1:8103/v1/models", "llm": "http://127.0.0.1:8101/v1/models"},
     },
 }
 
@@ -137,6 +140,7 @@ class Product:
             sys.exit(f"--key is needed for {name}: the shortcut that starts and stops a dictation")
         self.trigger = trigger or spec["trigger"]
         self.port_roles = spec.get("port_roles", {})
+        self.ready_urls: Dict[str, str] = spec.get("ready_urls", {})
         self.history_db = Path(os.path.expanduser(spec["history_db"])) if spec.get("history_db") else None
         self.roles: Dict[int, str] = {}
 
@@ -155,14 +159,19 @@ class Product:
             if path == self.binary:
                 role = "app"
             else:
-                command = subprocess.run(["ps", "-o", "command=", "-p", str(pid)],
-                                         capture_output=True, text=True).stdout
+                fields = subprocess.run(["ps", "-o", "ppid=,command=", "-p", str(pid)],
+                                        capture_output=True, text=True).stdout.strip().split(None, 1)
+                ppid, command = (int(fields[0]), fields[1]) if len(fields) == 2 else (0, "")
                 role = os.path.basename(path)
                 if "host.sessions" in command:
                     role = "host"
                 for port, name in self.port_roles.items():
                     if f"--port {port}" in command or f"--port={port}" in command:
                         role = name
+                # A helper a server spawned (a resource tracker, an engine core) counts as that server.
+                parent = pid_path(ppid) if ppid > 1 else ""
+                if role == os.path.basename(path) and self.owns(parent) and parent != self.binary:
+                    role = self.role(ppid, parent)
             self.roles[pid] = role
         return self.roles[pid]
 
@@ -171,6 +180,16 @@ class Product:
         out = {"product": self.name, "app": str(self.app), "bundle_id": self.bundle_id,
                "version": info.get("CFBundleShortVersionString", ""), "build": info.get("CFBundleVersion", ""),
                "binary_sha256": sha256(Path(self.binary)), "key": self.key, "trigger": self.trigger}
+        if self.name == "openvoice":
+            # Only settings changed from their default are stored; an empty dict means all defaults.
+            prefs = Path.home() / f"Library/Preferences/{self.bundle_id}.plist"
+            try:
+                raw = plistlib.loads(prefs.read_bytes()) if prefs.exists() else {}
+                out["settings"] = {k: v for k, v in raw.items() if not k.startswith("NSWindow")}
+            except Exception as e:
+                out["settings"] = {"unreadable": str(e)}
+            out["servers"] = sorted({" ".join(subprocess.run(["ps", "-o", "command=", "-p", str(p)], capture_output=True,
+                                                             text=True).stdout.split()[2:6]) for p in self.pids()} - {""})
         if self.name == "voxt" and self.history_db and self.history_db.exists():
             try:   # read-only needs the app running: its WAL index exists only then
                 with sqlite3.connect(f"file:{self.history_db}?mode=ro", uri=True) as db:
@@ -305,7 +324,10 @@ def build_helper() -> None:
 
 
 def helper(*args: str, timeout: float = 120) -> dict:
-    out = subprocess.run([str(HELPER), *args], capture_output=True, text=True, timeout=timeout)
+    try:   # run() kills the helper when it times out
+        out = subprocess.run([str(HELPER), *args], capture_output=True, text=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        return {"status": "error", "error": f"helper {args[0]} did not finish in {timeout:.0f} s"}
     try:
         return json.loads(out.stdout.strip().splitlines()[-1])
     except (IndexError, json.JSONDecodeError):
@@ -363,7 +385,9 @@ def dictate(product: Product, item: dict, testset_dir: Path, args, timeout_ms: O
            "text": text, "similarity": sim, "change_count": r.get("change_count"),
            "t_press_ns": r.get("t_press_ns"), "t_stop_ns": r.get("t_stop_ns"),
            "t_final_text_ns": r.get("t_final_text_ns"),
-           "front": [r.get("front_at_press"), r.get("front_at_stop"), r.get("front_at_end")]}
+           "front": [r.get("front_at_press"), r.get("front_at_stop"), r.get("front_at_end")],
+           "change_times_after_stop_ms": [round(t) for t in r.get("change_times_after_stop_ms") or []],
+           "leftover": r.get("leftover", "")}
     if status != "ok":
         row["changes"] = (r.get("changes") or [])[:10]
     if status == "error":
@@ -406,8 +430,33 @@ def run_warm(product: Product, items: List[dict], testset_dir: Path, args, out: 
             if len(rows) >= 3 and all(r["status"] == "error" for r in rows[-3:]):
                 print(f"stopping: three errors in a row ({row.get('error')})")
                 return rows
+            if row["status"] == "error":
+                print(f"     error: {row.get('error')}; reopening TextEdit")
+                open_textedit(restart=True)
             time.sleep(args.gap_s)
     return rows
+
+
+class ReadyWatcher(threading.Thread):
+    """From launch, asks each of the app's servers every 50 ms whether it answers; keeps the first time each did."""
+
+    def __init__(self, urls: Dict[str, str], t0_ns: int, timeout_s: float):
+        super().__init__(daemon=True)
+        self.urls, self.t0, self.deadline = urls, t0_ns, time.monotonic() + timeout_s
+        self.ready_ms: Dict[str, Optional[int]] = {name: None for name in urls}
+
+    def run(self):
+        import urllib.request
+        while time.monotonic() < self.deadline and any(v is None for v in self.ready_ms.values()):
+            for name, url in self.urls.items():
+                if self.ready_ms[name] is None:
+                    try:
+                        with urllib.request.urlopen(url, timeout=0.5) as r:
+                            if r.status == 200:
+                                self.ready_ms[name] = round((now_ns() - self.t0) / 1e6)
+                    except Exception:
+                        pass
+            time.sleep(0.05)
 
 
 def run_cold(product: Product, items: List[dict], testset_dir: Path, args, out: Path, sampler: Sampler) -> List[dict]:
@@ -419,6 +468,9 @@ def run_cold(product: Product, items: List[dict], testset_dir: Path, args, out: 
         open_textedit()
         t_launch = now_ns()
         product.launch()
+        watcher = ReadyWatcher(product.ready_urls, t_launch, args.cold_timeout_s) if product.ready_urls else None
+        if watcher:
+            watcher.start()
         attempts = []
         first_ok = None
         while now_ns() - t_launch < args.cold_timeout_s * 1e9:
@@ -428,7 +480,10 @@ def run_cold(product: Product, items: List[dict], testset_dir: Path, args, out: 
             if r["status"] == "ok":
                 first_ok = r
                 break
-            time.sleep(0.5)
+            # A refused start leaves the stop tap to start a session instead: Esc ends any such
+            # session, so the next attempt's first tap starts one again rather than stopping it.
+            helper("key", "escape", timeout=10)
+            time.sleep(1.0)
         end = now_ns()
         status = "ok" if first_ok else "timeout"
         row = {"run": n, "state": "process-cold", "item": item["id"], "status": status,
@@ -436,9 +491,12 @@ def run_cold(product: Product, items: List[dict], testset_dir: Path, args, out: 
                "launch_to_ok_press_ms": round((first_ok["t_press_ns"] - t_launch) / 1e6) if first_ok else None,
                "stop_to_text_ms": first_ok["stop_to_text_ms"] if first_ok else None,
                "attempts": attempts, "killed_leftovers": killed,
+               "server_ready_ms": dict(watcher.ready_ms) if watcher else None,
                "app_record": first_ok.get("app_record") if first_ok else None,
                "memory_peak_mib": sampler.peak(t_launch, end), "cpu_ms": sampler.cpu_ms(t_launch, end)}
         time.sleep(args.idle_wait_s)
+        if watcher:   # a server still loading at the first text (the LLM, say) may be ready by now
+            row["server_ready_ms"] = dict(watcher.ready_ms)
         row["memory_idle_mib"] = idle_memory(product)
         save(out, row)
         rows.append(row)
@@ -447,11 +505,59 @@ def run_cold(product: Product, items: List[dict], testset_dir: Path, args, out: 
     return rows
 
 
-def open_textedit() -> None:
+def run_first_press(product: Product, items: List[dict], testset_dir: Path, args, out: Path, sampler: Sampler) -> List[dict]:
+    """Process-cold, one press per launch at a set delay after launch: the shortest delay whose press
+    always gives the text is when the app first takes a dictation, measured with the hotkey itself."""
+    item = min((i for i in items if i["lang"] == "en"), key=lambda i: i["duration_ms"])
+    delays = [float(d) for d in args.press_at_ms.split(",") if d.strip()]
+    rows = []
+    for rep in range(1, args.runs + 1):
+        for delay in delays:
+            product.quit()
+            time.sleep(args.settle_cold_s)
+            open_textedit()
+            t_launch = now_ns()
+            product.launch()
+            watcher = ReadyWatcher(product.ready_urls, t_launch, args.cold_timeout_s) if product.ready_urls else None
+            if watcher:
+                watcher.start()
+            time.sleep(max(0.0, delay / 1000 - (now_ns() - t_launch) / 1e9))
+            r = dictate(product, item, testset_dir, args, timeout_ms=args.cold_attempt_timeout_ms)
+            if r["status"] != "ok":
+                helper("key", "escape", timeout=10)
+            row = {"rep": rep, "state": "first-press", "item": item["id"], "press_at_ms": delay,
+                   "actual_press_ms": round((r["t_press_ns"] - t_launch) / 1e6) if r.get("t_press_ns") else None,
+                   "status": r["status"], "stop_to_text_ms": r["stop_to_text_ms"], "text": r["text"],
+                   "similarity": r["similarity"],
+                   "server_ready_ms": dict(watcher.ready_ms) if watcher else None}
+            save(out, row)
+            rows.append(row)
+            print(f"rep {rep}  press at {delay:6.0f} ms (actual {row['actual_press_ms']})  {r['status']}", flush=True)
+    return rows
+
+
+TEXTEDIT_PID: Optional[int] = None
+
+
+def open_textedit(restart: bool = False) -> None:
+    """Opens the target document. restart: first ends the TextEdit this script opened, which can stop
+    answering (no window, Apple events time out) after a dictation goes wrong."""
+    global TEXTEDIT_PID
     TEXT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    r = helper("textedit", str(TEXT_FILE))
-    if r.get("status") == "error":
-        sys.exit(f"TextEdit: {r['error']}")
+    for attempt in range(2):
+        if (restart or attempt) and TEXTEDIT_PID:
+            try:
+                os.kill(TEXTEDIT_PID, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            time.sleep(2)
+        r = helper("textedit", str(TEXT_FILE), timeout=30)
+        if r.get("status") != "error":
+            TEXTEDIT_PID = r.get("textedit_pid")
+            return
+        # the TextEdit that hung may be a newer one than the pid on record
+        TEXTEDIT_PID = next((p for p in all_pids() if pid_path(p).endswith("TextEdit.app/Contents/MacOS/TextEdit")), None)
+    sys.exit(f"TextEdit: {r['error']}")
 
 
 # ---------------------------------------------------------------- output
@@ -475,6 +581,14 @@ def describe_values(values: List[float]) -> dict:
 
 
 def summarize(rows: List[dict], state: str) -> dict:
+    if state == "first-press":
+        by: Dict[float, List[dict]] = {}
+        for r in rows:
+            by.setdefault(r["press_at_ms"], []).append(r)
+        table = {f"{d:.0f}": {"runs": len(g), "ok": sum(r["status"] == "ok" for r in g)} for d, g in sorted(by.items())}
+        always = [d for d, g in sorted(by.items()) if all(r["status"] == "ok" for r in g)
+                  and all(all(x["status"] == "ok" for x in by[e]) for e in by if e >= d)]
+        return {"by_press_at_ms": table, "first_always_ok_ms": always[0] if always else None}
     if state == "process-cold":
         ok = [r for r in rows if r["status"] == "ok"]
         return {"runs": len(rows), "ok": len(ok),
@@ -520,7 +634,8 @@ def main() -> None:
     p.add_argument("--app", help="the app bundle, if not in /Applications")
     p.add_argument("--key", help="shortcut, e.g. rightoption or control+option+space")
     p.add_argument("--trigger", choices=["tap", "hold"], help="press to start and again to stop, or hold")
-    p.add_argument("--state", choices=["warm", "process-cold"], default="warm")
+    p.add_argument("--state", choices=["warm", "process-cold"], default="warm",
+                   help="--press-at-ms makes it a first-press sweep (process-cold)")
     p.add_argument("--testset", type=Path, default=DEFAULT_TESTSET)
     p.add_argument("--items", default="", help="comma-separated ids or prefixes, e.g. en-short,zh-medium-1")
     p.add_argument("--reps", type=int, default=5, help="warm: times each recording is dictated")
@@ -537,8 +652,15 @@ def main() -> None:
     p.add_argument("--cold-attempt-timeout-ms", type=float, default=8000)
     p.add_argument("--settle-cold-s", type=float, default=3)
     p.add_argument("--idle-wait-s", type=float, default=10)
+    p.add_argument("--press-at-ms", default="", help="process-cold: comma-separated delays after launch; each launch"
+                   " presses once at one of them (--runs launches per delay) instead of retrying until text")
     p.add_argument("--out", type=Path, required=True)
     args = p.parse_args()
+    if args.press_at_ms:
+        args.state = "first-press"
+    for name in ("timeout_ms", "cold_attempt_timeout_ms"):
+        if getattr(args, name) < args.settle_ms + 500:   # text must also stay unchanged for --settle-ms
+            p.error(f"--{name.replace('_', '-')} must be at least --settle-ms + 500")
 
     build_helper()
     product = Product(args.product, args.app, args.key, args.trigger)
@@ -566,7 +688,7 @@ def main() -> None:
     rows: List[dict] = []
     try:
         with InputDevice():
-            run = run_cold if args.state == "process-cold" else run_warm
+            run = {"process-cold": run_cold, "first-press": run_first_press}.get(args.state, run_warm)
             rows = run(product, items, args.testset.parent, args, args.out, sampler)
     except KeyboardInterrupt:
         print("interrupted; the default input is restored")
