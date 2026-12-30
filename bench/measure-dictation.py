@@ -163,7 +163,8 @@ class Product:
                                         capture_output=True, text=True).stdout.strip().split(None, 1)
                 ppid, command = (int(fields[0]), fields[1]) if len(fields) == 2 else (0, "")
                 role = os.path.basename(path)
-                if "host.sessions" in command:
+                # the Python host, or the Rust one bundled beside it (#318)
+                if "host.sessions" in command or role == "openvoice-host":
                     role = "host"
                 for port, name in self.port_roles.items():
                     if f"--port {port}" in command or f"--port={port}" in command:
@@ -174,6 +175,16 @@ class Product:
                     role = self.role(ppid, parent)
             self.roles[pid] = role
         return self.roles[pid]
+
+    def host_impl(self) -> Optional[str]:
+        """OpenVoice only: which host runs now, the Python one or the Rust one (#318); None if neither."""
+        for p in self.pids():
+            if pid_path(p).endswith("/rust-host/openvoice-host"):
+                return "rust"
+            if "host.sessions" in subprocess.run(["ps", "-o", "command=", "-p", str(p)],
+                                                 capture_output=True, text=True).stdout:
+                return "python"
+        return None
 
     def describe(self) -> dict:
         info = plistlib.loads((self.app / "Contents/Info.plist").read_bytes())
@@ -190,6 +201,7 @@ class Product:
                 out["settings"] = {"unreadable": str(e)}
             out["servers"] = sorted({" ".join(subprocess.run(["ps", "-o", "command=", "-p", str(p)], capture_output=True,
                                                              text=True).stdout.split()[2:6]) for p in self.pids()} - {""})
+            out["host"] = self.host_impl()
         if self.name == "voxt" and self.history_db and self.history_db.exists():
             try:   # read-only needs the app running: its WAL index exists only then
                 with sqlite3.connect(f"file:{self.history_db}?mode=ro", uri=True) as db:
@@ -369,10 +381,13 @@ def similarity(got: str, want: str, lang: str) -> float:
 
 def dictate(product: Product, item: dict, testset_dir: Path, args, timeout_ms: Optional[float] = None) -> dict:
     wall_ms = int(time.time() * 1000)
+    timeout_ms = timeout_ms or args.timeout_ms
+    # the helper runs for the whole recording, then up to timeout_ms after the stop press
+    helper_s = (item["duration_ms"] + args.press_lead_ms + args.stop_after_ms + timeout_ms) / 1000 + 30
     r = helper("dictate", "--wav", str(testset_dir / item["file"]), "--speech-end-ms", str(item["speech_end_ms"]),
                "--key", product.key, "--trigger", product.trigger, "--press-lead-ms", str(args.press_lead_ms),
                "--stop-after-ms", str(args.stop_after_ms), "--settle-ms", str(args.settle_ms),
-               "--timeout-ms", str(timeout_ms or args.timeout_ms))
+               "--timeout-ms", str(timeout_ms), timeout=max(120, helper_s))
     status = r.get("status", "error")
     text = r.get("text", "")
     sim = similarity(text, item["text"], item["lang"]) if text else 0.0
@@ -423,6 +438,8 @@ def run_warm(product: Product, items: List[dict], testset_dir: Path, args, out: 
             row = dictate(product, item, testset_dir, args)
             b = now_ns()
             row.update(run=n, rep=rep, state="warm", memory_peak_mib=sampler.peak(a, b), cpu_ms=sampler.cpu_ms(a, b))
+            if product.name == "openvoice":
+                row["host"] = product.host_impl()
             save(out, row)
             rows.append(row)
             print(f"{n:4} {item['id']:12} {row['status']:10} stop→text {fmt(row['stop_to_text_ms'])}"
@@ -498,6 +515,8 @@ def run_cold(product: Product, items: List[dict], testset_dir: Path, args, out: 
         if watcher:   # a server still loading at the first text (the LLM, say) may be ready by now
             row["server_ready_ms"] = dict(watcher.ready_ms)
         row["memory_idle_mib"] = idle_memory(product)
+        if product.name == "openvoice":
+            row["host"] = product.host_impl()
         save(out, row)
         rows.append(row)
         print(f"{n:3} {status:8} launch→text {fmt(row['launch_to_text_ms'])}  attempts {len(attempts)}"
@@ -530,6 +549,8 @@ def run_first_press(product: Product, items: List[dict], testset_dir: Path, args
                    "status": r["status"], "stop_to_text_ms": r["stop_to_text_ms"], "text": r["text"],
                    "similarity": r["similarity"],
                    "server_ready_ms": dict(watcher.ready_ms) if watcher else None}
+            if product.name == "openvoice":
+                row["host"] = product.host_impl()
             save(out, row)
             rows.append(row)
             print(f"rep {rep}  press at {delay:6.0f} ms (actual {row['actual_press_ms']})  {r['status']}", flush=True)
